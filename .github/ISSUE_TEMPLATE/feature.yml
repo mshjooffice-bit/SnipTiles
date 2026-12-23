@@ -1,0 +1,15 @@
+name: Feature request
+description: Describe a concrete workflow
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need to keep in view?
+      description: Explain the workflow and where it breaks today. Use fictional data.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How could we verify success on a small machine?
+      description: Consider memory use and privacy.

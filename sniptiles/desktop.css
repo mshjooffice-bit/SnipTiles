@@ -1,0 +1,58 @@
+window.snip, .snip .sheet, .snip popover, .snip list, .snip row {background:#10161e; color:#e8f1f7; font:14px Sans;}
+.snip label {color:#eff4f9;}
+.snip .muted {color:#9baeba;font-size:12px;}
+.snip .fine {color:#a5b7c3;font-size:13px;}
+.snip .title {font-size:19px;font-weight:700;letter-spacing:-0.6px;}
+.snip .subtitle {font-weight:700;font-size:15px;}
+.snip .eyebrow {color:#82e4c3;font-size:11px;letter-spacing:1.1px;font-weight:700;}
+.snip .counter {font-size:12px;color:#95abc0;}
+.snip button, .snip entry, .snip combobox button {background-image:none;background-color:#1a242e;min-height:24px;color:#eaf3f7;border:1px solid #30404e;box-shadow:none;text-shadow:none;border-radius:9px;padding:6px 12px;font:600 13px Sans;}
+.snip entry {background-color:#0f151c;}
+.snip button:hover{background-color:#253343;border-color:#496273;}
+.snip button:disabled label{color:#778590;}
+.snip button:disabled{background-color:#1b252f;border-color:#273440;color:#778590;}
+.snip button:focus,.snip entry:focus{border-color:#71e6bd;outline:0;}
+.snip button.primary:not(:disabled) {background-color:#71e6bd;border-color:#71e6bd;color:#0c2b21;}
+.snip button.primary:not(:disabled) label {color:#0c2b21;font-weight:700;}
+.snip button.primary:hover:not(:disabled){background-color:#8bedca;}
+.snip .danger,.snip .danger:hover {background-color:#4b272c;border-color:#844449;}
+.snip .danger label {color:#ffc4ba;}
+.snip .quiet {padding:3px 7px;background-color:transparent;border-color:transparent;}
+.snip .quiet label {color:#a8becd;}
+.snip .quiet:hover {background-color:#24313d;}
+.snip button.selected {background-color:#1b3433;border-color:#59c2a8;}
+.snip .active {color:#76ebc2;background-color:#18352e;padding:5px 11px;border-radius:18px;font-size:12px;}
+.snip .idle {color:#acc0ce;background-color:#1a2733;padding:5px 11px;border-radius:18px;font-size:12px;}
+.snip .warning {color:#ffcd8d;font-size:13px;}
+.snip .card{background-color:#17212b;border:1px solid #2a3845;border-radius:12px;}
+.snip .side {background-color:#141d26;border-right:1px solid #293746;}
+.snip .source {padding:8px 10px;min-height:26px;}
+.snip .source label {font-size:13px;}
+.snip .boardhead {border-bottom:1px solid #293746;}
+.snip .boardfoot {border-top:1px solid #293746;}
+.snip .stage {background-color:#0d131a;border:1px solid #2b3943;border-radius:10px;padding:4px;}
+.snip checkbutton check {border:1px solid #425769;background-color:#1b2731;background-image:none;box-shadow:none;}
+.snip checkbutton check:checked {color:#132e25;background-color:#71e6bd;}
+.snip checkbutton label {font:13px Sans;}
+.snip checkbutton {padding:3px 0;}
+.snip .qrcode {background-color:#fff;padding:8px;border-radius:12px;}
+.snip .code {font:700 22px monospace;letter-spacing:5px;}
+.snip separator {background-color:#293746;min-height:1px;}
+.snip .picker button {padding:5px 9px;border-radius:6px;}
+.snip .picker button label{font-weight:400;}
+
+.snip button.quiet:disabled {background-color:transparent;border-color:transparent;}
+.snip .paused {color:#ffcb8b;background:#382f26;padding:5px 11px;border-radius:18px;font-size:12px;}
+.snip .paircard {border:1px solid #304250;border-radius:16px;background:#151f29;padding:20px;}
+.snip .paircard label.fine {font-size:14px;color:#bfd0dc;}
+.snip .paircard button.primary {min-height:32px;}
+.snip .paircard .code {min-height:38px;}
+.snip .paircard .qrcode {border-radius:10px;}
+.snip .card button.quiet {min-width:23px;min-height:23px;padding:4px;}
+.snip .card button.quiet label {font-size:16px;}
+.snip checkbutton check {min-width:16px;min-height:16px;margin-right:4px;}
+.snip checkbutton check:checked {background-image:none;background-color:#71e6bd;color:#132e25;}
+.snip .source:hover {border-color:#539883;}
+.snip .side .eyebrow {padding-top:3px;}
+.snip .boardfoot button.primary {min-height:28px;}
+.snip .paircard .subtitle {color:#71e6bd;}

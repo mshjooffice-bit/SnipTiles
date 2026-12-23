@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+if [ "${1-}" != "--inside" ]; then
+  exec xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" python tools/display_env.py "$@"
+fi
+shift
+export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 GDK_GL=disable SNIPTILES_XTEST=1 GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1
+unset SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS
+openbox --sm-disable >/dev/null 2>&1 &
+wm=$!
+trap 'kill "$wm" 2>/dev/null || true; wait "$wm" 2>/dev/null || true' EXIT
+i=0
+until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; do
+  i=$((i + 1))
+  [ "$i" -lt 80 ] || exit 1
+  sleep .05
+done
+"$@"

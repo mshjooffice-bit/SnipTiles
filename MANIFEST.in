@@ -1,0 +1,7 @@
+include README.md LICENSE CHANGELOG.md SECURITY.md CONTRIBUTING.md Makefile constraints.txt setup.sh run.sh
+include docs/architecture.md docs/images/desktop.png docs/images/viewer.png
+recursive-include examples *.py *.md
+recursive-include tests *.py
+recursive-include tools *.py *.cjs *.sh test-display check-xfce
+include .gitignore .gitattributes
+recursive-include .github *.md *.yml

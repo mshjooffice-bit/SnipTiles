@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e141a">
+<title>SnipTiles · Viewer</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/viewer.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/mark.svg" alt="" width="32" height="32">SnipTiles</div>
+  <span class="badge" id="status" role="status">Nearby</span>
+</header>
+<main>
+  <section id="welcome" class="panel">
+    <div class="drawing" aria-hidden="true">
+      <div class="monitor"><i></i><i></i><i></i><em></em></div>
+      <div class="wire"></div>
+      <div class="phone"><i></i><i></i><i></i></div>
+    </div>
+    <div class="kicker">Step 1 of 2   ·   Local viewer</div>
+    <h1>Connect to computer</h1>
+    <p id="welcomeText">Enter the pairing code on your computer.</p>
+    <label class="switch"><input id="awake" type="checkbox"><span>Keep screen awake</span></label>
+    <p class="note" id="wakeHint">Optional. May increase battery use.</p>
+    <button class="primary" id="join">Get pairing code <span aria-hidden="true">→</span></button>
+    <p id="transport" class="note"></p>
+  </section>
+  <section id="occupied" class="panel" hidden>
+    <div class="kicker">One viewer at a time</div>
+    <h1>This session is in use</h1>
+    <p>Another screen is paired or connecting. If it is yours, reopen the same browser on the same Wi-Fi. To switch phones, stop sharing on the computer and create a new QR code.</p>
+  </section>
+  <section id="verify" class="panel" hidden>
+    <div class="kicker">Step 2 of 2   ·   On your computer</div>
+    <h1>Your pairing code</h1>
+    <div id="code" aria-live="polite"></div>
+    <div id="expiry" class="note"></div>
+    <p>Enter these digits in SnipTiles and choose <strong>Start sharing</strong>. Keep this tab open.</p>
+  </section>
+  <section id="recovery" class="panel" hidden>
+    <div class="kicker">Sharing paused</div>
+    <h1 id="recoverTitle">Reconnecting…</h1>
+    <p id="recoverNote">Return to the same Wi-Fi and keep this tab open.</p>
+    <div id="remaining" class="note"></div>
+  </section>
+  <section id="board" hidden>
+    <div id="tiles" aria-label="Shared regions"></div>
+    <div class="controls">
+      <span id="fresh">Tap a tile to zoom</span>
+      <div id="zoom" hidden>
+        <button id="back">All tiles</button>
+        <button id="fit">Fit</button>
+        <button id="magnify">2×</button>
+      </div>
+      <button id="full" hidden>Full screen</button>
+    </div>
+    <div id="screenInfo">
+      <img src="/mark.svg" alt="" width="23" height="23">
+      <span>SnipTiles</span>
+      <span id="screenState" role="status">View only</span>
+    </div>
+    <div id="touchTip"></div>
+    <button id="scale" aria-label="Fit desktop to screen" hidden></button>
+    <div id="notice" role="status" hidden></div>
+    <div id="returnHint" class="note" hidden>Keep this tab open. This browser could not save a return certificate.</div>
+  </section>
+  <section id="finished" class="panel" hidden>
+    <h1>Session ended</h1>
+    <p>Start a new session on your computer and scan the QR code.</p>
+    <p class="note" id="reason" hidden></p>
+  </section>
+</main>
+<footer>
+  <div id="keyMenu" class="popover" hidden>
+    <div class="menuTitle">Keys &amp; shortcuts<button aria-label="Close keys" id="closeKeys">×</button></div>
+    <div id="keys"></div>
+    <div id="shortcuts"></div>
+  </div>
+  <div id="options" class="popover" hidden>
+    <div class="menuTitle">Desktop view<button aria-label="Close options" id="closeOptions">×</button></div>
+    <button id="fitScreen">Zoom 2×</button>
+    <div id="gestures">
+      <div><span>Click or double-click</span>Tap once or twice</div>
+      <div><span>Right-click</span>Hold, then lift</div>
+      <div><span>Drag</span>Hold, then slide</div>
+      <div><span>Scroll</span>Slide two fingers</div>
+      <div><span>Zoom</span>Pinch or spread</div>
+      <div><span>Move the view</span>Slide when zoomed</div>
+    </div>
+  </div>
+  <div id="power" hidden>
+    <video id="awakeVideo" preload="none" playsinline webkit-playsinline disablepictureinpicture disableremoteplayback width="32" height="18" src="/awake.mp4"></video>
+    <button id="wakeToggle">Keep awake</button>
+  </div>
+  <span id="wakeStatus" role="status" hidden></span>
+  <div id="tray" role="group" aria-label="Desktop tools">
+    <div id="remote" hidden>
+      <textarea id="typing" aria-label="Type on the computer" rows="1" dir="auto" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" inputmode="text" enterkeyhint="enter" tabindex="-1"></textarea>
+      <button id="keyboard" aria-label="Keyboard" title="Keyboard" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 4h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15.5h8"/></svg><span>Type</span></button>
+      <button id="keyList" aria-label="Keys and shortcuts" title="Keys and shortcuts" aria-controls="keyMenu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h6v6H9zM9 9H6a3 3 0 1 1 3-3zm6 0V6a3 3 0 1 1 3 3zm0 6h3a3 3 0 1 1-3 3zm-6 0v3a3 3 0 1 1-3-3z"/></svg><span>Keys</span></button>
+    </div>
+    <button id="expand" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg><span>Expand</span></button>
+    <button id="more" aria-label="View and gestures" title="View and gestures" aria-controls="options" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1"/></svg><span>More</span></button>
+    <button id="giveBack" aria-label="Stop control" title="Stop control" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9h6v6H9z"/></svg><span>Stop control</span></button>
+    <button id="leave" aria-label="Disconnect" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m-1-8h12m-5-5 5 5-5 5"/></svg><span>Disconnect</span></button>
+    <button id="collapse" aria-label="Hide toolbar" title="Hide toolbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
+  <button id="reveal" aria-label="Show toolbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+</footer>
+<noscript>Enable JavaScript to connect to your desktop.</noscript>
+</body></html>

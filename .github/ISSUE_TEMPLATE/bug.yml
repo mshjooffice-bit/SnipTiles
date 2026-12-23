@@ -1,0 +1,25 @@
+name: Bug report
+description: Reproduce a problem using a synthetic board
+body:
+  - type: markdown
+    attributes:
+      value: "Please remove invitations, codes, addresses and private screen content. See SECURITY.md for sensitive reports."
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps using sample data
+      description: Include source state, connection stage and the action that caused the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What did you expect and what happened?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: App version, desktop, display server and browser version
+    validations:
+      required: true

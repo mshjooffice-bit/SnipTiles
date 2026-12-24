@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import os
 import subprocess
 import sys
 import urllib.request
@@ -119,7 +120,8 @@ def main():
         ],
         check=True,
     )
-    archive.unlink()
+    if os.environ.get("SNIPTILES_KEEP_GTK_ARCHIVE") != "1":
+        archive.unlink()
     print("Setup complete. Start SnipTiles with run.cmd.")
 
 

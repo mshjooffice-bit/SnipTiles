@@ -27,6 +27,12 @@ Both screenshots use the built-in demo. The desktop starts offline and every ses
 
 ### Windows 11
 
+**Easy install (x64)** — Open [Releases](https://github.com/mshjooffice-bit/SnipTiles/releases) and expand **Assets**. If **SnipTiles-Setup.exe** is listed, download it and choose **Install**. Open **SnipTiles** from your desktop or Start menu. The installer includes the runtime, works offline and installs only for your Windows user. No terminal or administrator account is required. The installer is unsigned. Only use files from the official project and verify the supplied SHA-256 before running.
+
+Close SnipTiles before installing an update. To remove it, open **Settings → Apps → Installed apps → SnipTiles → Uninstall**. Your saved layout stays in `%LOCALAPPDATA%\SnipTiles`.
+
+**Source installation** — Use these steps when the release has no installer or you want to run from source.
+
 Download the [v0.1.0-beta.2 source ZIP](https://github.com/mshjooffice-bit/SnipTiles/archive/refs/tags/v0.1.0-beta.2.zip), extract it to a writable folder and open the extracted project folder.
 
 1. Double-click **setup.cmd** once. It downloads a private Python interpreter, GTK 3 and the pinned application dependencies into `.windows`. No system Python, compiler, administrator access or PATH changes are required. The initial download is about 380 MB, mostly the GTK build archive. Setup extracts the runtime components and omits the development kit.

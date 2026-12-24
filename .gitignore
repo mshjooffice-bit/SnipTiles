@@ -71,3 +71,6 @@ Thumbs.db
 *.tmp
 *.bak
 *~
+
+/packaging/windows/stage/
+/packaging/windows/out/

@@ -1,21 +1,33 @@
-"""Run via tools/test-display python -m tools.check_desktop inside an isolated X server."""
+"""Check pairing, tile delivery and recovery in a disposable browser profile."""
 
 import asyncio
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.events import GLibEventLoopPolicy
+if sys.platform == "win32":
+    from sniptiles.win32 import init_dpi, run_desktop
+
+    init_dpi()
+else:
+    from gi.events import GLibEventLoopPolicy
 
 from sniptiles.desktop import Desktop, Gdk
 from sniptiles.pairing import Phase
 
 
 def memory():
+    if sys.platform == "win32":
+        try:
+            import psutil
+        except ImportError:
+            return "memory sampling unavailable"
+        return f"{psutil.Process().memory_info().rss / 1_000_000:.1f} MB working set"
     return [
         s
         for s in Path("/proc/self/status").read_text().splitlines()
@@ -34,7 +46,7 @@ async def verify(folder):
         pic = Gdk.pixbuf_get_from_window(ui.get_window(), 0, 0, width, height)
         pic.savev(os.path.join(os.environ["SHOTS"], name + ".png"), "png", [], [])
 
-    task = asyncio.create_task(ui.run())
+    task = asyncio.create_task(run_desktop(ui) if sys.platform == "win32" else ui.run())
     client = None
     try:
         client = await asyncio.create_subprocess_exec(
@@ -111,6 +123,10 @@ async def verify(folder):
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        with tempfile.TemporaryDirectory() as root:
+            asyncio.run(verify(Path(root)))
+        raise SystemExit
     if os.environ.get("SNIPTILES_XTEST") != "1":
         raise SystemExit("Use tools/test-display")
     with (

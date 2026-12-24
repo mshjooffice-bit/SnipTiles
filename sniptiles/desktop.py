@@ -1,6 +1,7 @@
 """Local controls. Viewer traffic cannot select windows or change crops."""
 
 import asyncio
+import sys
 import time
 from pathlib import Path
 
@@ -27,7 +28,10 @@ class Desktop(Gtk.Window):
         Gtk.Widget.set_default_direction(Gtk.TextDirection.LTR)
         super().__init__(title="SnipTiles")
         if catalog is None:
-            from .x11 import windows
+            if sys.platform == "win32":
+                from .wincapture import windows
+            else:
+                from .x11 import windows
 
             catalog = windows
         self.catalog = catalog
@@ -497,10 +501,14 @@ class Desktop(Gtk.Window):
         if self.pairing or self.starting:
             return
         from .surface import SurfaceBoard
-        from .x11 import Screen
 
         try:
             if kind == "screen":
+                if sys.platform == "win32":
+                    from .wincapture import Screen
+                else:
+                    from .x11 import Screen
+
                 source = Screen()
                 self.surface_name = "Entire screen"
             else:
@@ -733,7 +741,7 @@ class Desktop(Gtk.Window):
                 put(
                     self.panel,
                     label(
-                        "Reopen this link in the same browser on the same Wi-Fi within two minutes. Control stays off.",
+                        "Reopen this link in the same browser on the same Wi-Fi within two minutes.",
                         "fine",
                         True,
                         48,
@@ -857,7 +865,7 @@ class Desktop(Gtk.Window):
         self.halt.set_visible(active or pending)
         if phase == Phase.PAUSED:
             self.pause_help.set_text(
-                "Control will resume with this tab. Press F8 to cancel."
+                "Control can resume in this browser. Press F8 to cancel."
                 if pending
                 else "Control is off."
             )
@@ -882,7 +890,7 @@ class Desktop(Gtk.Window):
                     else "Waiting for a fresh screen before resuming control."
                     if pending
                     else s.control_note
-                    or "The phone can click and type in any app. Control resumes with this tab for up to 2 minutes. F8 stops it."
+                    or "The phone can click and type in any app. Control can resume in this browser for up to 2 minutes. F8 stops it."
                 )
             self.stats.set_text(
                 ("Interactive" if active else "All displays   ·   Up to 2 updates/s")

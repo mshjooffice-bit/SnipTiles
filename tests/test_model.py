@@ -41,7 +41,10 @@ def test_profile_reopens_geometry_but_never_contains_process_or_frame_data(tmp_p
     )
     saved.save(path)
     assert Layout.load(path) == saved
-    assert os.stat(path).st_mode & 0o077 == 0
+    if os.name == "posix":
+        assert os.stat(path).st_mode & 0o077 == 0
+    saved.save(path)
+    assert Layout.load(path) == saved
     data = json.loads(path.read_text())
     assert set(data) == {"version", "tiles"}
     assert data["tiles"][0] == {"source": 0, "crop": [4, 5, 200, 100, True]}

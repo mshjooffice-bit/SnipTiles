@@ -65,7 +65,7 @@ class Control:
             self.drag_until = 0
         return True
 
-    def handle(self, payload, now):
+    def handle(self, payload, now, *, dispatch=True):
         if len(payload) > 2048 or not self.token:
             return False
         try:
@@ -107,7 +107,7 @@ class Control:
             ):
                 return False
             self.text_credit -= len(text)
-            if self._pending and self._pending[-1][0] == "text":
+            if dispatch and self._pending and self._pending[-1][0] == "text":
                 previous = self._pending[-1][1]
                 if len(previous[0]) + len(text) <= 512:
                     previous[0] += text
@@ -120,6 +120,8 @@ class Control:
             return False
         if len(self._pending) >= 12:
             return False
+        if not dispatch:
+            return True
         self._pending.append((op, args, now))
         return self.flush(now)
 

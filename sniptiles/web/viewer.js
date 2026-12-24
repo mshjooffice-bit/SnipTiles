@@ -1,5 +1,5 @@
 import {Board} from './tiles.js';
-import {createIdentity,recall,remember,forget} from './return.js';
+import {createIdentity,recall,remember,forget,markControl,canResumeControl} from './return.js';
 import {Controls} from './control.js';
 
 const $ = id => document.getElementById(id);
@@ -10,9 +10,16 @@ const secret = /^[a-zA-Z0-9_-]{32}$/;
 const stoppedByComputer = 'Sharing stopped on the computer.';
 let grant, link, retryTimer, interval, identity, sessionLabel, reopening = false;
 const controls = new Controls(board, data => {
-  if (!link?.live || !grant || document.hidden || link.ch.readyState!=='open' || link.ch.bufferedAmount>16384) return false;
-  try { link.ch.send(data); return true; } catch { return false; }
+  const current = link;
+  if (!current?.live || !grant || document.hidden) return false;
+  if (current.ch.readyState==='open' && current.ch.bufferedAmount<=16384) {
+    try { current.ch.send(data); return true; } catch { /* Recover below. */ }
+  }
+  // A skipped sequence cannot be retried safely. Reauthenticate this tab.
+  queueMicrotask(() => { if (current===link) reconnect(); });
+  return false;
 });
+$('giveBack').addEventListener('click',()=>markControl(sessionLabel,false),{capture:true});
 let finished = false, pauseUntil = 0, nextDelay = 300, codeUntil = 0;
 
 function badge(text, on = false) {
@@ -82,7 +89,7 @@ async function checkReturn() {
   $('recoverTitle').textContent='Restoring this viewer…';
   $('recoverNote').textContent='Checking the previous browser on this Wi-Fi.';
   badge('Returning');
-  pauseUntil=Date.now()+12000;
+  pauseUntil=Date.now()+120000;
   interval=setInterval(check,1000);
   if (!document.hidden) connect(true);
 }
@@ -253,7 +260,8 @@ function receive(current, data) {
   if (msg.type === 'authenticate' && !current.authenticated) {
     // A lost phone-side stop must survive even if its final packet was dropped.
     const resume = grant && (controls.viewOnly ? 'view:' : '') + grant.proof;
-    ch.send('auth:' + (reopening ? 'reopen' : resume || invite.slice(32)));
+    const reopen = canResumeControl(sessionLabel) ? 'reopen' : 'view:reopen';
+    ch.send('auth:' + (reopening ? reopen : resume || invite.slice(32)));
     current.authenticated = true;
     invite = '';
     return;
@@ -282,6 +290,7 @@ function receive(current, data) {
   } else if (msg.type === 'control' && grant && current.live) {
     if (typeof msg.token!=='string' || (msg.token && (!secret.test(msg.token) || board.kind!=='screen'))) throw Error();
     controls.enable(msg.token);
+    markControl(sessionLabel,!!controls.token);
   } else if (msg.type === 'cursor' && current.live && grant) {
     controls.cursor(msg.xy);
   } else if (msg.type === 'board' && grant) {
@@ -347,7 +356,7 @@ async function connect(retry) {
       body:JSON.stringify({sdp:pc.localDescription.sdp})
     });
     if (current !== link) return;
-    if (retry && response.status === 409) return reconnect();
+    if (retry && (response.status === 409 || response.status >= 500)) return reconnect();
     if (!response.ok && ((!retry && [403,409].includes(response.status)) || reopening)) return busy();
     if (!response.ok) return end(retry ? '' : 'The invitation expired or was already used.');
     const answer = await response.json();

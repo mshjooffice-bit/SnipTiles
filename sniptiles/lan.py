@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 
 import ifaddr
-from aiohttp import web
 
 from .control import Control
 from .pairing import Phase
@@ -28,6 +27,15 @@ HEADERS = {
     "Permissions-Policy": "camera=(),microphone=(),geolocation=(),display-capture=()",
     "Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
 }
+
+
+def load_transport():
+    # Importing the native codecs can take seconds on a cold Windows HDD.
+    # Normal imports also wait for an in-progress background import to finish.
+    from aiohttp import web
+
+    importlib.import_module("aiortc")
+    return web
 
 
 def address(value: str) -> ip.IPv4Interface:
@@ -146,6 +154,7 @@ class LAN(Session):
         self.control_note = ""
         self._wake = asyncio.Event()
         self._guard = None
+        self._capture_due = False
         self._cursor = None
 
     @property
@@ -170,8 +179,7 @@ class LAN(Session):
                 raise ValueError("The selected network is unavailable.")
             # On a cold disk importing the codecs can exceed the phone's
             # connection timeout. Prepare them before showing the invitation.
-            if "aiortc" not in sys.modules:
-                await asyncio.to_thread(importlib.import_module, "aiortc")
+            web = await asyncio.to_thread(load_transport)
             if self.gate.expired(time.monotonic()):
                 raise ValueError("Invitation cancelled.")
             app = web.Application(client_max_size=24 * 1024)
@@ -196,6 +204,8 @@ class LAN(Session):
                 raise
 
     async def _request(self, req):
+        from aiohttp import web
+
         if (
             not self.origin
             or not req.remote
@@ -378,12 +388,13 @@ class LAN(Session):
                 if self._reopening:
                     # This callback runs only after aiortc has verified the
                     # returning certificate against the pinned SDP fingerprint.
-                    if proof != "reopen" or self.gate.phase != Phase.PAUSED:
+                    if proof not in ("reopen", "view:reopen") or self.gate.phase != Phase.PAUSED:
                         self._lost()
                         return
-                    # A new tab has the browser certificate but no in-memory
-                    # session proof. Its new grant starts in view-only mode.
-                    self.revoke_control()
+                    # Keep only a still-pending desktop grant, never the old
+                    # input token. _restore_control waits for a fresh receipt.
+                    if proof == "view:reopen":
+                        self.revoke_control()
                     self.gate.issue_grant()
                     self._granted = False
                 elif self._retrying:
@@ -407,6 +418,8 @@ class LAN(Session):
                 self._lost()
             else:
                 self._message(data)
+                if self._capture_due and self.control and not self.flow.waiting:
+                    self._wake.set()
                 # The previous Flow was discarded on pause. Only a receipt for
                 # this channel's first decoded screen can restore input.
                 if self._paused_device and self.flow.delivered:
@@ -445,7 +458,12 @@ class LAN(Session):
                                 )
                             )
                             self._granted = True
-                        if self.kind == "tiles" or not self.flow.waiting:
+                        self._capture_due = self.kind != "tiles" and self.flow.waiting
+                        if self._capture_due:
+                            # An outstanding JPEG gates capture, not liveness.
+                            for msg in self.flow.heartbeat(now, self.kind):
+                                ch.send(msg)
+                        else:
                             for msg in self.packets(now):
                                 ch.send(msg)
                         if self.control:
@@ -504,12 +522,19 @@ class LAN(Session):
         """Only the desktop can create new permission."""
         if self.control or self.control_paused or not self._can_control():
             return False
-        from .xinput import InputDevice
-
         try:
+            if sys.platform == "win32":
+                from .wininput import InputDevice
+            else:
+                from .xinput import InputDevice
+
             device = InputDevice(self.engine.initial.size)
         except Exception:
-            self.control_note = "Control unavailable. Check XTEST and that F8 is free."
+            self.control_note = (
+                "Control unavailable. Check the active desktop and that F8 is free."
+                if sys.platform == "win32"
+                else "Control unavailable. Check XTEST and that F8 is free."
+            )
             return False
         return self._activate(device)
 
@@ -575,7 +600,14 @@ class LAN(Session):
         try:
             now = time.monotonic()
             immediate = now - self.control.touched > 0.45
-            if self._can_control() and self.control.handle(payload, now):
+            # The first packet after a stall can race the watchdog. Validate
+            # it, but never execute or replay input from a stale channel.
+            if now - self._seen >= 3.5:
+                if self.control.handle(payload, now, dispatch=False):
+                    self._lost()
+                    return
+            elif self._can_control() and self.control.handle(payload, now):
+                self._seen = now
                 if immediate:
                     self._wake.set()
                 return
@@ -603,6 +635,7 @@ class LAN(Session):
                 pass
 
     def suspend(self):
+        self._capture_due = False
         super().suspend()
         if not self.control:
             return

@@ -27,13 +27,17 @@ class Flow:
     def waiting(self):
         return bool(self._outstanding)
 
+    def heartbeat(self, now, kind, *, changed=False):
+        if not changed and now - self._last < 1:
+            return []
+        self._last = now
+        return [json.dumps(dict(type="board", states=self._states, kind=kind))]
+
     def push(self, frames: list[Frame], now: float, *, kind="tiles") -> list[bytes | str]:
         states = tuple(f.status for f in frames)
-        packets: list[bytes | str] = []
-        if states != self._states or now - self._last >= 1:
-            self._states = states
-            self._last = now
-            packets.append(json.dumps(dict(type="board", states=states, kind=kind)))
+        changed = states != self._states
+        self._states = states
+        packets: list[bytes | str] = self.heartbeat(now, kind, changed=changed)
         for i, f in enumerate(frames):
             if f.status != WindowState.LIVE:
                 self._outstanding.pop(i, None)

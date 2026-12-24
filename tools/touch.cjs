@@ -5,11 +5,12 @@ const {chromium,webkit} = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const useWebKit = process.argv[2]==='webkit';
 (async () => {
   const browser = await (useWebKit ? webkit : chromium).launch(useWebKit ? {} : {
-    executablePath:process.env.CHROME, args:['--disable-dev-shm-usage','--disable-background-networking']
+    executablePath:process.env.CHROME, args:['--disable-dev-shm-usage','--disable-background-networking',
+      ...(process.platform==='win32'?['--disable-gpu']:[])]
   });
   try {
     const page = await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(process.platform==='win32' ? 45000 : 5000);
     const errors = [];
     page.on('pageerror', e=>{ console.error(e); errors.push(e.message); });
     await page.route('**/*', route=>{
@@ -82,13 +83,20 @@ const useWebKit = process.argv[2]==='webkit';
       const dimensions=await page.evaluate(()=>{
         const rect = document.querySelector('.crop').getBoundingClientRect();
         const tools = document.querySelector('#tray').getBoundingClientRect();
+        const keys = document.querySelector('#keyList').getBoundingClientRect();
+        const expand = document.querySelector('#expand').getBoundingClientRect();
+        if (keys.bottom>expand.top && keys.right>expand.left) throw Error('Overlapping controls');
         return [innerWidth,innerHeight,rect.width,rect.bottom,tools.top,tools.right,tools.bottom,
-          document.body.scrollWidth,document.body.scrollHeight];
+          document.body.scrollWidth,document.body.scrollHeight,tools.left,rect.right];
       });
-      const [w,h,vw,vb,top,right,bottom,sw,sh]=dimensions;
-      assert.ok(w===width && vw>=w-1 && sw<=w+1 && sh<=h+1 && vb<=top && right<=w && bottom<=h,JSON.stringify(dimensions));
+      const [w,h,vw,vb,top,right,bottom,sw,sh,left,edge]=dimensions;
+      assert.ok(w===width && sw<=w+1 && sh<=h+1 && right<=w && bottom<=h,JSON.stringify(dimensions));
+      if (width>=560 && height<=490 && width>height) {
+        assert.ok(edge<=left && vb>=h-1 && vw>=w-75,JSON.stringify(dimensions));
+        if (width>=800) assert.ok(vw>=h*16/9,JSON.stringify(dimensions));
+      } else assert.ok(vw>=w-1 && vb<=top,JSON.stringify(dimensions));
     };
-    for (const [w,h] of [[320,568],[390,844],[844,390],[568,320],[768,1024]]) {
+    for (const [w,h] of [[320,568],[390,844],[844,390],[812,295],[812,240],[568,320],[768,1024]]) {
       await resize(w,h);
       await shot(w);
       // Independent projection at 25%, 50% and 75% inside a 16:9 letterbox.
@@ -178,6 +186,10 @@ const useWebKit = process.argv[2]==='webkit';
     await page.locator('#more').tap();
     await shot('options');
     await page.locator('#closeOptions').tap();
+    // Windows Chrome holds the emulated viewport at the fullscreen size until exit.
+    if (process.platform==='win32') {
+      await page.evaluate(async()=>{ if(document.fullscreenElement) await document.exitFullscreen(); });
+    }
     await resize(390,844);
     await page.locator('#keyboard').tap();
     assert.ok(await page.locator('#typing').evaluate(t=>document.activeElement===t));

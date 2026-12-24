@@ -1,4 +1,4 @@
-include README.md LICENSE CHANGELOG.md SECURITY.md CONTRIBUTING.md Makefile constraints.txt setup.sh run.sh
+include README.md LICENSE CHANGELOG.md SECURITY.md CONTRIBUTING.md Makefile constraints.txt setup.sh run.sh setup.cmd run.cmd
 include docs/architecture.md docs/images/desktop.png docs/images/viewer.png
 recursive-include examples *.py *.md
 recursive-include tests *.py

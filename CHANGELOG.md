@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.1.0-beta.2](https://github.com/mshjooffice-bit/SnipTiles/releases/tag/v0.1.0-beta.2) — 2026-12-24
+
+This beta adds native Windows 11 x64 support alongside Linux/X11. On Windows, run **setup.cmd** once and **run.cmd** to launch.
+
+- Share selected regions, one window or the entire desktop. Full-screen control supports touch gestures, mouse actions, shortcuts and English and Arabic typing.
+- Keep the connection alive while waiting for a slow frame. If an input send fails, the viewer reconnects without replaying the missed action.
+- Resume previously approved control within two minutes after an interruption, including after reopening a supported browser. The same browser must authenticate from the same IP address and acknowledge a fresh screen. F8, Stop control, Stop sharing, Leave and expiration cancel approval.
+- Use more of the phone's landscape viewport while preserving the desktop aspect ratio and touch mapping after rotation and zoom.
+- Load connection libraries in the background on Windows while the user selects a source. Cold starts can still be slow on mechanical disks.
+
+Manual testing passed on Windows 11 with a physical iPhone. Windows regression tests also covered a minimized editor, delayed frames, reconnection and control revocation. Linux/X11 was not retested for this beta. See the [installation guide and limitations](README.md) and [security notes](SECURITY.md).
+
 ## [v0.1.0-beta.1](https://github.com/mshjooffice-bit/SnipTiles/releases/tag/v0.1.0-beta.1) — 2026-12-24
 
 First public beta for Linux desktops running X11.

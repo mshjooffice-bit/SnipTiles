@@ -4,7 +4,6 @@ import os
 import time
 
 import pytest
-from Xlib import X, display
 
 from sniptiles.demo import Demo
 from sniptiles.engine import Engine, View, WindowState
@@ -82,6 +81,10 @@ def test_resize_during_capture_discards_unverified_surface():
         assert not board.step()[0].image
 
 
+desktop = pytest.mark.skipif(
+    os.getenv("SNIPTILES_XTEST") != "1" and os.getenv("SNIPTILES_WINTEST") != "1",
+    reason="Requires an isolated X11 or Windows test desktop",
+)
 isolated = pytest.mark.skipif(
     os.environ.get("SNIPTILES_XTEST") != "1", reason="Use tools/test-display"
 )
@@ -89,6 +92,8 @@ isolated = pytest.mark.skipif(
 
 @isolated
 def test_real_whole_window_tracks_resize_without_screen_fallback():
+    from Xlib import X, display
+
     from sniptiles.x11 import Screen, Window
 
     d = display.Display()
@@ -127,7 +132,7 @@ def test_real_whole_window_tracks_resize_without_screen_fallback():
         d.close()
 
 
-@isolated
+@desktop
 def test_extra_consent_and_board_preservation(tmp_path):
     from sniptiles.desktop import Desktop
 
@@ -155,7 +160,7 @@ def test_extra_consent_and_board_preservation(tmp_path):
         ui.destroy()
 
 
-@isolated
+@desktop
 def test_in_session_gtk_redraw_and_cancel(tmp_path):
     from sniptiles.desktop import Desktop
     from sniptiles.session import Session
@@ -230,6 +235,8 @@ def test_delta_starts_after_full_image_and_is_reset_at_each_boundary():
 
 @isolated
 def test_screen_reads_current_child_pixels_without_cairo_cache():
+    from Xlib import X, display
+
     from sniptiles.surface import _scaled
     from sniptiles.x11 import Screen
 

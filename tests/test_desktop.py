@@ -6,7 +6,8 @@ import pytest
 from sniptiles import desktop
 
 pytestmark = pytest.mark.skipif(
-    os.getenv("SNIPTILES_XTEST") != "1", reason="Requires tools/test-display"
+    os.getenv("SNIPTILES_XTEST") != "1" and os.getenv("SNIPTILES_WINTEST") != "1",
+    reason="Requires tools/test-display or a Windows test desktop",
 )
 
 
@@ -131,6 +132,7 @@ def test_large_preview_keeps_source_coordinates_but_bounds_backing_image(panel):
     assert panel.layout.tiles[0].crop.box((2400, 1320)) == (2000, 1190, 300, 90)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="X11 capture")
 def test_window_list_to_selection_and_destruction(panel):
     import time
 

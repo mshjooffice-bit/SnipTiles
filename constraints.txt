@@ -7,6 +7,7 @@ attrs==26.1.0
 av==19.1.0
 build==1.6.1
 cffi==2.1.1
+colorama==0.4.6
 cryptography==51.0.1
 dnspython==2.9.2
 frozenlist==1.8.0

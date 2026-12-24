@@ -1,6 +1,8 @@
 """Permissions and wire validation without touching the user's keyboard."""
 
+import asyncio
 import json
+import sys
 import time
 from types import SimpleNamespace
 
@@ -98,7 +100,10 @@ def test_drag_release_emergency_and_idle():
     [(tls, kind) for tls in (False, True) for kind in ("screen", "window", "tiles")],
 )
 async def test_desktop_only_control_invalidates_token_on_pause(monkeypatch, tls, kind):
-    from sniptiles import xinput
+    if sys.platform == "win32":
+        from sniptiles import wininput as xinput
+    else:
+        from sniptiles import xinput
 
     monkeypatch.setattr(xinput, "InputDevice", Fake)
     board = SimpleNamespace(
@@ -170,7 +175,10 @@ class ReturningChannel:
 
 @pytest.fixture
 async def authorized(monkeypatch):
-    from sniptiles import xinput
+    if sys.platform == "win32":
+        from sniptiles import wininput as xinput
+    else:
+        from sniptiles import xinput
     from sniptiles.engine import Frame, WindowState
 
     monkeypatch.setattr(xinput, "InputDevice", Fake)
@@ -232,9 +240,10 @@ async def test_control_only_returns_after_proof_and_fresh_receipt(authorized):
 
 
 @pytest.mark.parametrize(
-    "stop", ["local", "viewer", "lost-release", "F8", "deadline", "new-tab", "screen", "idle"]
+    "stop", ["local", "viewer", "lost-release", "F8", "deadline", "screen", "idle"]
 )
-async def test_manual_stop_or_lost_authority_cannot_resume(authorized, stop):
+@pytest.mark.parametrize("reopened", [False, True])
+async def test_manual_stop_or_lost_authority_cannot_resume(authorized, stop, reopened):
     s = authorized
     device = s.control.device
     if stop == "viewer":
@@ -242,13 +251,11 @@ async def test_manual_stop_or_lost_authority_cannot_resume(authorized, stop):
     if stop == "idle":
         s.control.touched -= 121
     s.suspend()
-    proof = s.gate.resume_proof
+    proof = "reopen" if reopened else s.gate.resume_proof
     if stop == "local":
         s.revoke_control()
     if stop == "lost-release":
         proof = "view:" + proof
-    if stop == "new-tab":
-        proof = "reopen"
     if stop == "F8":
         device.emergency = True
     if stop == "deadline":
@@ -256,7 +263,7 @@ async def test_manual_stop_or_lost_authority_cannot_resume(authorized, stop):
     if stop == "screen":
         s.engine.ready = lambda: False
     s._watch_control()
-    receive = return_peer(s, proof, stop == "new-tab")
+    receive = return_peer(s, proof, reopened)
     s._granted = True
     assert s.gate.phase == Phase.LIVE
     receive(s.packets(time.monotonic())[1][:5])
@@ -286,6 +293,78 @@ async def test_silent_loss_pauses_but_does_not_keep_accepting_input(authorized):
     assert s.gate.phase == Phase.PAUSED and s._dropping
     s.stop()
     assert not s.control_paused and not s._guard
+
+
+async def test_certificate_return_rotates_credentials_and_waits_for_receipt(authorized):
+    s = authorized
+    original = s.control
+    token, ticket, proof = original.token, s.gate.ticket, s.gate.resume_proof
+    s._lost()
+    deadline = s._restore_by
+    receive = return_peer(s, "reopen", new_tab=True)
+    assert s.gate.ticket != ticket and s.gate.resume_proof != proof
+    assert not original.token and not s._granted and s._restore_by == deadline
+    s._granted = True
+    receive("alive")
+    assert s.control_paused and not s.control
+    receipt = s.packets(time.monotonic())[1][:5]
+    receive(receipt)
+    assert s.control.device is original.device and s.control.token != token
+    assert not s.control_paused
+
+
+@pytest.mark.parametrize("reason", ["leave", "stop", "expire"])
+async def test_ended_session_cannot_return_with_certificate(authorized, reason):
+    s = authorized
+    s._lost()
+    if reason == "leave":
+        s._message("bye")
+    elif reason == "stop":
+        s.stop()
+    else:
+        s.gate.deadline = time.monotonic() - 1
+        assert s.gate.expired(time.monotonic())
+        s._watch_control()
+    assert s.gate.phase == Phase.CLOSED and not s.gate.ticket
+    assert not s.control and not s.control_paused
+
+
+async def test_stale_packet_racing_guard_is_never_executed(authorized):
+    s = authorized
+    old = s.control
+    s._seen -= 4
+    s._input(json.dumps([old.token, 1, "click", 2, 4]))
+    assert old.device.events == [("up",)]
+    assert s.gate.phase == Phase.PAUSED and s.control_paused and not old.token
+
+
+async def test_stale_release_still_revokes(authorized):
+    s = authorized
+    s._seen -= 4
+    s._input(json.dumps([s.control.token, 1, "release"]))
+    assert not s.control and not s.control_paused
+
+
+async def test_waiting_for_receipt_keeps_heartbeat_and_wakes_on_ack(authorized):
+    s = authorized
+    s._lost()
+    receive = return_peer(s, s.gate.resume_proof)
+    receive(s.packets(time.monotonic())[1][:5])
+    s.control.device.position = lambda: [1, 2]
+    s.channel.bufferedAmount = 0
+    receipt = s.flow.push(s.engine.step(), time.monotonic())[0][:5]
+    s.flow._last -= 2
+    s._wake.clear()
+    task = asyncio.create_task(s._pump())
+    try:
+        await asyncio.sleep(0)
+        assert s.flow.waiting and any(m["type"] == "board" for m in s.channel.messages)
+        assert not s._wake.is_set()
+        receive(receipt)
+        assert s._wake.is_set() and not s.flow.waiting
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 
 class ClipboardFallback(Fake):

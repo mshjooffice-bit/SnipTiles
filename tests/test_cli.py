@@ -14,6 +14,9 @@ def command(*args):
 
 def test_doctor_on_missing_display_explains_requirement():
     result = command("--doctor")
+    if sys.platform == "win32":
+        assert "Windows desktop" in result.stdout and "Traceback" not in result.stderr
+        return
     assert result.returncode != 0
     assert "X11" in result.stdout and "Traceback" not in result.stderr
 

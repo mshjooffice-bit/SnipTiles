@@ -1,6 +1,7 @@
 """A separate one-source board for explicit whole-window or desktop sharing."""
 
 import struct
+import sys
 
 import cairo
 import gi
@@ -18,22 +19,33 @@ def _scaled(source, view):
         raise CaptureError("Unsupported surface dimensions.")
     scale = min(1, 1280 / w, 800 / h)
     width, height = max(1, round(w * scale)), max(1, round(h * scale))
-    # Only the explicitly selected X11 Screen can take this path. The native
-    # drawable avoids several large intermediate Xlib/Python allocations.
-    from .x11 import Screen
+    if hasattr(source, "scaled"):
+        return Gdk.pixbuf_get_from_surface(source.scaled(width, height), 0, 0, width, height)
+    # Only an explicitly selected X11 screen may read the root drawable.
+    if sys.platform != "win32" and scale == 1:
+        from .x11 import Screen
 
-    if isinstance(source, Screen) and scale == 1:
-        root = Gdk.get_default_root_window()
-        if (
-            root
-            and root.get_scale_factor() == 1
-            and (root.get_width(), root.get_height()) == view.size
-        ):
-            # A Cairo pattern can cache an obsolete X drawable. Take a fresh
-            # pixel read that includes the children of the root.
-            snapshot = Gdk.pixbuf_get_from_window(root, 0, 0, w, h)
-            if snapshot is not None and (snapshot.get_width(), snapshot.get_height()) == view.size:
+        if isinstance(source, Screen):
+            snapshot = _root_snapshot(view.size)
+            if snapshot is not None:
                 return snapshot
+    return _bands(source, view.size, width, height)
+
+
+def _root_snapshot(size):
+    w, h = size
+    root = Gdk.get_default_root_window()
+    if root and root.get_scale_factor() == 1 and (root.get_width(), root.get_height()) == size:
+        # A Cairo pattern can cache an obsolete X drawable. Take a fresh
+        # pixel read that includes the children of the root.
+        snapshot = Gdk.pixbuf_get_from_window(root, 0, 0, w, h)
+        if snapshot is not None and (snapshot.get_width(), snapshot.get_height()) == size:
+            return snapshot
+    return None
+
+
+def _bands(source, size, width, height):
+    w, h = size
     image = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
     ctx = cairo.Context(image)
     ctx.set_antialias(cairo.ANTIALIAS_NONE)

@@ -1,5 +1,6 @@
 * text=auto
 *.sh text eol=lf
+*.cmd text eol=crlf
 tools/test-display text eol=lf
 *.png binary
 *.mp4 binary

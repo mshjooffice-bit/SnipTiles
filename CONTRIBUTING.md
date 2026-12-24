@@ -22,6 +22,23 @@ The full test suite starts a private Xvfb display with Openbox and temporary XDG
 .venv/bin/ruff check sniptiles tests examples tools
 ```
 
+## Windows 11 checks
+
+After setup.cmd, use a trusted private network for integration tests. They open temporary listeners and connect back to this PC. These commands affect the checkout and the current PowerShell process only.
+
+```powershell
+.\.windows\python.exe -m pip install --only-binary=:all: -c constraints.txt pytest pytest-asyncio ruff
+$env:SNIPTILES_WINTEST = "1"
+.\.windows\python.exe -m pytest -q
+.\.windows\Scripts\ruff.exe check sniptiles tests tools
+```
+
+The Windows flag enables GTK and native tests using disposable windows. The tests verify covered-window pixels, resize, minimize, closure, WebRTC decoding, and that control remains off for window and tile grants. Regular pytest records input events in memory.
+
+For the optional live control check, save your work and let the test finish without touching the keyboard. Run `.\.windows\python.exe -m tools.check_windows --isolated` from an unlocked session. It briefly switches to a new Win32 desktop, creates a temporary edit field, pairs with a local WebRTC receiver, tests pointer input, mixed-language typing, reconnection and F8, then restores the original desktop. It refuses to inject test input without isolation. This test is separate from pytest.
+
+For the browser checks below, use the Windows Python executable with `-m tools.check_desktop` and run `node tools/touch.cjs` with Chrome and Playwright available. The Linux X11 tests still require their own test display.
+
 ## Browser verification
 
 Use a local Chrome or Chromium installation and a recent Node.js. The tested versions were Node 24 and Playwright 1.62.1. Browser tooling is optional for users and is never loaded by the application.

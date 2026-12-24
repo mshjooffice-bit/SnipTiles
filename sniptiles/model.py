@@ -76,15 +76,17 @@ class Layout:
         for tile in self.tiles:
             c = tile.crop
             items.append(dict(source=tile.source, crop=[c.x, c.y, c.width, c.height, c.bottom]))
-        # A new inode keeps permissions private even if a previous file was public.
-        with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
-            try:
+        # Keep the private temporary file in the same directory. Windows requires
+        # the writer to be closed before replacing the destination.
+        tmp = tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False)
+        try:
+            with tmp:
                 json.dump(dict(version=1, tiles=items), tmp)
                 tmp.flush()
                 os.fsync(tmp.fileno())
-                os.replace(tmp.name, path)
-            finally:
-                Path(tmp.name).unlink(missing_ok=True)
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
 
     @classmethod
     def load(cls, path: Path):

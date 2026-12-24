@@ -52,6 +52,21 @@ class Canvas(Gtk.DrawingArea):
         w, h = view.size
         k = min(1.0, 1024 / w, 660 / h)
         tw, th = max(1, round(w * k)), max(1, round(h * k))
+        if hasattr(source, "scaled"):
+            image = source.scaled(tw, th)
+        else:
+            image = self._strips(source, w, h, tw, th)
+        if source.probe() != view:
+            from .engine import CaptureError
+
+            raise CaptureError("Source changed during preview.")
+        self.snapshot = image
+        self._original = view.size
+        self._cursor()
+        self.queue_draw()
+
+    @staticmethod
+    def _strips(source, w, h, tw, th):
         image = cairo.ImageSurface(cairo.FORMAT_RGB24, tw, th)
         c = cairo.Context(image)
         c.scale(tw / w, th / h)
@@ -67,14 +82,7 @@ class Canvas(Gtk.DrawingArea):
             c.get_source().set_extend(cairo.EXTEND_PAD)
             c.rectangle(0, y, w, height)
             c.fill()
-        if source.probe() != view:
-            from .engine import CaptureError
-
-            raise CaptureError("Source changed during preview.")
-        self.snapshot = image
-        self._original = view.size
-        self._cursor()
-        self.queue_draw()
+        return image
 
     def dimensions(self):
         return self._original if self.snapshot is not None else (0, 0)

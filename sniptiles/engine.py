@@ -126,9 +126,15 @@ class Engine:
             if state == WindowState.LIVE:
                 src = self.sources[index][0]
                 try:
-                    for i in slots:
-                        box = self.layout.tiles[i].crop.box(view.size)
-                        raw = src.read(box)
+                    boxes = [self.layout.tiles[i].crop.box(view.size) for i in slots]
+                    # Some native APIs paint the whole client per request. Let
+                    # them extract all selected rectangles from a single paint.
+                    reads = (
+                        src.read_many(boxes)
+                        if hasattr(src, "read_many")
+                        else (src.read(box) for box in boxes)
+                    )
+                    for i, box, raw in zip(slots, boxes, reads, strict=True):
                         data = None
                         if raw != self.previous.get(i):
                             data = pack_png(raw, box[2], box[3])

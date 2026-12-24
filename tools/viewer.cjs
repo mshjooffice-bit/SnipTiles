@@ -8,11 +8,13 @@ async function signal(data) {
 (async()=>{
   console.error('Starting Chromium');
   const browser=await chromium.launch({timeout:90000,executablePath:process.env.CHROME || undefined,
-    args:['--disable-dev-shm-usage','--disable-background-networking','--no-proxy-server']});
+    args:['--disable-dev-shm-usage','--disable-background-networking','--no-proxy-server',
+      ...(process.platform==='win32'?['--disable-gpu']:[])]});
   try {
     const context=await browser.newContext({viewport:{width:390,height:844}});
     let page=await context.newPage();
     page.setDefaultTimeout(14500);
+    if(process.platform==='win32') page.setDefaultNavigationTimeout(45000);
     const errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
     console.error('Browser ready');
@@ -29,7 +31,7 @@ async function signal(data) {
     });
 
 
-    await page.goto(link,{timeout:30000});
+    await page.goto(link,{timeout:process.platform==='win32'?45000:30000});
     assert.equal(page.url(),base+'/');
     async function snapshot(s){
       if (process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+s+'.png'});

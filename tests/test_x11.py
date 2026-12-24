@@ -5,6 +5,10 @@ import time
 from contextlib import closing
 
 import pytest
+
+if os.name == "nt":
+    pytest.skip("Linux X11 tests", allow_module_level=True)
+
 from Xlib import XK, X, display, error
 
 from sniptiles import x11

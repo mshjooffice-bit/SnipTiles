@@ -1,5 +1,6 @@
 # Python, browser tooling and local builds
 .venv/
+/.windows/
 venv/
 .env/
 .dev/

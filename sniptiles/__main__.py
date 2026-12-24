@@ -10,10 +10,10 @@ from pathlib import Path
 
 from . import __version__
 
+WINDOWS = sys.platform == "win32"
+
 
 def doctor():
-    from Xlib import display
-
     from .lan import networks
 
     results = []
@@ -27,16 +27,37 @@ def doctor():
 
         gi.require_version("Gtk", "3.0")
         import cairo
-        from gi.events import GLibEventLoopPolicy
         from gi.repository import Gtk
 
+        if not WINDOWS:
+            from gi.events import GLibEventLoopPolicy
         report(
             "GTK 3",
-            bool(GLibEventLoopPolicy),
+            Gtk.init_check()[0] if WINDOWS else bool(GLibEventLoopPolicy),
             f"{gi.__version__} PyGObject, {cairo.version} Pycairo, GTK {Gtk.get_major_version()}",
         )
     except (ValueError, ImportError):
-        report("GTK 3", False, "Install PyGObject 3.50+, GTK 3 and python3-gi-cairo.")
+        report(
+            "GTK 3",
+            False,
+            "Run setup.cmd." if WINDOWS else "Install PyGObject 3.50+, GTK 3 and python3-gi-cairo.",
+        )
+    if WINDOWS:
+        from .win32 import geometry, interactive
+
+        w, h = geometry()[2:]
+        report("Windows desktop", interactive(), f"{w} x {h} pixels")
+    else:
+        check_x11(report)
+    adapters = networks()
+    report("LAN", bool(adapters), f"{len(adapters)} eligible private IPv4 adapter(s)")
+    print("This check opens no listener and reads no window pixels.")
+    return 0 if all(results) else 1
+
+
+def check_x11(report):
+    from Xlib import display
+
     try:
         if os.environ.get("XDG_SESSION_TYPE") == "wayland":
             raise RuntimeError
@@ -52,18 +73,20 @@ def doctor():
         d.close()
     except Exception:
         report("X11", False, "Sign in to a Linux X11 session with an EWMH window manager.")
-    report("LAN", bool(networks()), f"{len(networks())} eligible private IPv4 adapter(s)")
-    print("This check opens no listener and reads no window pixels.")
-    return 0 if all(results) else 1
 
 
 async def run(profile, tls, preferred, demo):
     from .desktop import Desktop
-    from .locks import lock_signals
 
     ui = Desktop(profile, tls, preferred)
     if demo:
         ui.examples()
+    if WINDOWS:
+        from .win32 import run_desktop
+
+        return await run_desktop(ui)
+    from .locks import lock_signals
+
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, ui.destroy)
@@ -73,7 +96,7 @@ async def run(profile, tls, preferred, demo):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Share X11 regions, a window or a desktop with one nearby browser."
+        description="Share regions, a window or a desktop with one nearby browser."
     )
     parser.add_argument("--version", action="version", version=f"SnipTiles {__version__}")
     parser.add_argument(
@@ -90,9 +113,15 @@ def main():
         parser.error("Supply both --cert and --key.")
     # GTK only draws 2D widgets here. Avoid loading a software OpenGL stack on small machines.
     os.environ.setdefault("GDK_GL", "disable")
+    if WINDOWS:
+        from .win32 import init_dpi
+
+        init_dpi()
     if args.doctor:
         return doctor()
-    if not os.environ.get("DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland":
+    if not WINDOWS and (
+        not os.environ.get("DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland"
+    ):
         parser.error("This version requires a Linux X11 desktop. Run --doctor for details.")
     tls = None
     if args.cert:
@@ -106,12 +135,24 @@ def main():
         import gi
 
         gi.require_version("Gtk", "3.0")
-        from gi.events import GLibEventLoopPolicy
+        if not WINDOWS:
+            from gi.events import GLibEventLoopPolicy
         from gi.repository import Gtk
     except (ImportError, ValueError):
-        parser.error("GTK 3 and PyGObject 3.50+ are required. Run --doctor.")
+        parser.error(
+            "GTK 3 unavailable. Run setup.cmd."
+            if WINDOWS
+            else "GTK 3 and PyGObject 3.50+ are required. Run --doctor."
+        )
     if not Gtk.init_check()[0]:
         parser.error("Cannot open display.")
+    if WINDOWS:
+        profile = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SnipTiles" / "layout.json"
+        try:
+            asyncio.run(run(profile, tls, args.prefer_ip, args.demo))
+        except KeyboardInterrupt:
+            return 130
+        return 0
     profile = (
         Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
         / "sniptiles"

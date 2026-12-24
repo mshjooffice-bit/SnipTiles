@@ -36,7 +36,23 @@ export function recall(label) {
   return bounded(entry(label));
 }
 export const remember = (label,cert) => bounded(entry(label,cert));
+// Only a public session label. This preference cannot create a desktop grant.
+// Clear it synchronously before Stop control, even if the last packet is lost.
+export function markControl(label, enabled) {
+  if (!label) return;
+  try {
+    if (enabled) localStorage.setItem('sniptiles-control',label);
+    else if (canResumeControl(label)) localStorage.removeItem('sniptiles-control');
+  } catch { /* If storage is unavailable, reopening defaults to view only. */ }
+}
+
+export function canResumeControl(label) {
+  try { return !!label && localStorage.getItem('sniptiles-control')===label; }
+  catch { return false; }
+}
+
 export function forget(label) {
+  markControl(label,false);
   // A non-secret tombstone takes effect before a tab can close mid-deletion.
   try { localStorage.setItem('sniptiles-left',label); } catch { /* Best effort. */ }
   return bounded(entry(label,null));

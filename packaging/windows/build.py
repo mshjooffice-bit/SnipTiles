@@ -88,9 +88,12 @@ def main():
     )
     if not Path(compiler).is_file():
         sys.exit("Inno Setup 6 is required on the build machine.")
+    # pwsh runners export a PowerShell Core module path. Windows PowerShell
+    # must discover its own built-in Get-FileHash when setup.cmd runs.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     subprocess.run(
         ["cmd.exe", "/d", "/c", "setup.cmd"], cwd=ROOT, check=True,
-        stdin=subprocess.DEVNULL, env={**os.environ, "SNIPTILES_KEEP_GTK_ARCHIVE": "1"},
+        stdin=subprocess.DEVNULL, env={**env, "SNIPTILES_KEEP_GTK_ARCHIVE": "1"},
     )
     version = stage()
     subprocess.run(

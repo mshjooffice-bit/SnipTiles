@@ -80,3 +80,15 @@ Use a focused branch. Explain the observed problem and expected outcome. Include
 ## Packaging
 
 `make package` builds a source archive and a wheel locally. Test the extracted archive in a new directory and the installed wheel from outside the checkout. Check that viewer assets load, default startup has no listener, a stop invalidates the invite, and the archives contain no private configuration, credentials or local build caches. Packaging does not publish anything.
+
+### Windows installer
+
+Use a clean Windows x64 checkout with Python 3.11+ and Inno Setup 6. Run
+`python packaging/windows/build.py`. The build runs setup.cmd in the checkout,
+stages only runtime and application files, and writes the unsigned installer
+and SHA-256 to `packaging/windows/out/`. Use a new checkout for every build.
+The Windows installer workflow tests the result on a disposable runner.
+Do not run verify.ps1 on your own desktop. It installs and uninstalls the app.
+After checking the matching tag build and third-party notices, attach the EXE
+and checksum from the successful workflow artifact to the release manually.
+The workflow never publishes a release.

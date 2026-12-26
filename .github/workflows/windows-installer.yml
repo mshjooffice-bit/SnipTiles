@@ -1,0 +1,37 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'packaging/windows/**'
+      - '.github/workflows/windows-installer.yml'
+      - 'tools/windows_setup.py'
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare Inno Setup on the build runner
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup unavailable' }
+          }
+      - name: Build offline installer
+        shell: cmd
+        run: python packaging/windows/build.py
+      - name: Check installation, shortcuts, launch, reinstall and removal
+        run: ./packaging/windows/verify.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SnipTiles-Windows-x64
+          path: packaging/windows/out/*
+          if-no-files-found: error

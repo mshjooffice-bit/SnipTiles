@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (Debian 13 / X11)
+    runs-on: ubuntu-latest
+    container: debian:13-slim
+    timeout-minutes: 20
+    steps:
+      - name: Install GTK and virtual desktop dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git make python3 python3-venv python3-gi python3-gi-cairo \
+            python3-cairo gir1.2-gtk-3.0 librsvg2-common fonts-dejavu-core \
+            xvfb xauth openbox x11-utils xdotool xterm mousepad wmctrl
+      - uses: actions/checkout@v6
+      - name: Install project and test dependencies
+        run: |
+          ./setup.sh
+          .venv/bin/python -m pip install -c constraints.txt '.[dev]'
+      - name: Run pytest under Xvfb and Openbox
+        run: make test
+
+  windows:
+    name: Windows (GTK 3)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up bundled Python and GTK
+        shell: cmd
+        run: call setup.cmd < nul
+      - name: Install test dependencies
+        run: |
+          .\.windows\python.exe -m pip install --only-binary=:all: -c constraints.txt pytest pytest-asyncio
+      - name: Run pytest with native Windows tests
+        env:
+          SNIPTILES_WINTEST: "1"
+        run: .\.windows\python.exe -m pytest -q

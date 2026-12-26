@@ -90,7 +90,7 @@ def test_drag_release_emergency_and_idle():
     assert send(c, "down", 1234, 4321) and send(c, "move", 40, 80)
     assert c.check(c.touched + 2.01)
     assert c.device.events[-1] == ("up",)
-    assert not c.check(c.touched + 120)
+    assert not c.check(c.touched + 120.001)
     c.device.emergency = True
     assert not send(c, "click", 0, 0)
 

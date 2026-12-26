@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.1.0-beta.3](https://github.com/mshjooffice-bit/SnipTiles/releases/tag/v0.1.0-beta.3) — 2026-12-26
+
+- Install SnipTiles offline on Windows 11 x64 with a per-user installer and desktop and Start menu shortcuts. The release includes a SHA-256 checksum.
+- Document the Private network profile required for pairing on trusted Windows networks.
+
 ## [v0.1.0-beta.2](https://github.com/mshjooffice-bit/SnipTiles/releases/tag/v0.1.0-beta.2) — 2026-12-24
 
 This beta adds native Windows 11 x64 support alongside Linux/X11. On Windows, run **setup.cmd** once and **run.cmd** to launch.

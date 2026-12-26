@@ -4,7 +4,7 @@
 
 Put your editor over a running build and watch the last two terminal lines, a job queue and an export bar side by side on your phone. SnipTiles streams those regions to one browser on your local network. You can also share a window or your entire screen and give the phone mouse and keyboard control.
 
-**[v0.1.0-beta.2](https://github.com/mshjooffice-bit/SnipTiles/releases/tag/v0.1.0-beta.2) · Windows 11 (x64) and Linux/X11 · [MIT](LICENSE)**
+**[v0.1.0-beta.3](https://github.com/mshjooffice-bit/SnipTiles/releases/tag/v0.1.0-beta.3) · Windows 11 (x64) and Linux/X11 · [MIT](LICENSE)**
 
 <table>
   <tr>
@@ -27,13 +27,15 @@ Both screenshots use the built-in demo. The desktop starts offline and every ses
 
 ### Windows 11
 
-**Easy install (x64)** — Open [Releases](https://github.com/mshjooffice-bit/SnipTiles/releases) and expand **Assets**. If **SnipTiles-Setup.exe** is listed, download it and choose **Install**. Open **SnipTiles** from your desktop or Start menu. The installer includes the runtime, works offline and installs only for your Windows user. No terminal or administrator account is required. The installer is unsigned. Only use files from the official project and verify the supplied SHA-256 before running.
+**Before pairing, set the Windows network profile to Private.** Open **Settings → Network & internet**, select **Wi-Fi** and the connected network’s properties or select **Ethernet**, then choose **Private** under **Network profile type**. Only do this on a network you trust. Keep public and guest networks set to **Public**.
+
+**Easy install (x64)** — Download [SnipTiles-Setup.exe](https://github.com/mshjooffice-bit/SnipTiles/releases/download/v0.1.0-beta.3/SnipTiles-Setup.exe) and [SHA256SUMS.txt](https://github.com/mshjooffice-bit/SnipTiles/releases/download/v0.1.0-beta.3/SHA256SUMS.txt). Verify the checksum, then run the installer and choose **Install**. Open **SnipTiles** from your desktop or Start menu. The installer includes the runtime, works offline and installs only for your Windows user. No terminal or administrator account is required. The installer is unsigned. Only use files from the official project.
 
 Close SnipTiles before installing an update. To remove it, open **Settings → Apps → Installed apps → SnipTiles → Uninstall**. Your saved layout stays in `%LOCALAPPDATA%\SnipTiles`.
 
 **Source installation** — Use these steps when the release has no installer or you want to run from source.
 
-Download the [v0.1.0-beta.2 source ZIP](https://github.com/mshjooffice-bit/SnipTiles/archive/refs/tags/v0.1.0-beta.2.zip), extract it to a writable folder and open the extracted project folder.
+Download the [v0.1.0-beta.3 source ZIP](https://github.com/mshjooffice-bit/SnipTiles/archive/refs/tags/v0.1.0-beta.3.zip), extract it to a writable folder and open the extracted project folder.
 
 1. Double-click **setup.cmd** once. It downloads a private Python interpreter, GTK 3 and the pinned application dependencies into `.windows`. No system Python, compiler, administrator access or PATH changes are required. The initial download is about 380 MB, mostly the GTK build archive. Setup extracts the runtime components and omits the development kit.
 2. Double-click **run.cmd** for normal use. Keep the console open until you close the editor. To check the installation or start with synthetic data, use PowerShell in the project folder.
@@ -56,7 +58,7 @@ sudo apt install git python3 python3-venv python3-gi python3-gi-cairo python3-ca
 Run the following as your regular desktop user in an X11 session.
 
 ```sh
-git clone --branch v0.1.0-beta.2 --depth 1 https://github.com/mshjooffice-bit/SnipTiles.git
+git clone --branch v0.1.0-beta.3 --depth 1 https://github.com/mshjooffice-bit/SnipTiles.git
 cd SnipTiles
 ./setup.sh
 ./run.sh --doctor

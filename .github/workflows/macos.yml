@@ -57,24 +57,30 @@ jobs:
           echo "MAMBA_ROOT_PREFIX=$RUNNER_TEMP/mamba" >> "$GITHUB_ENV"
       - name: Install native packages from conda-forge
         run: |
-          micromamba create -y -n snip --override-channels -c conda-forge \
-            python=3.14.11 pip=26.3.1 gtk3=3.24.52 pygobject=3.58.2 pycairo=1.29.2 \
+          native=(
+            python=3.14.11 pip=26.3.1 gtk3=3.24.52 pygobject=3.58.2 pycairo=1.29.2
             librsvg=2.62.4 cryptography=51.0.1 cffi=2.1.1
+          )
+          micromamba create -y -n snip --override-channels -c conda-forge "${native[@]}"
           micromamba list -n snip
+          printf '%s\n' "${native[@]}" > "$RUNNER_TEMP/native.txt"
       - name: Build and install the wheel with constrained dependencies
         id: wheel
         run: |
           eval "$(micromamba shell hook --shell bash)"
           micromamba activate snip
           python -VV
-          python -m pip install --only-binary=:all: -c constraints.txt \
-            build setuptools wheel pytest pytest-asyncio \
+          extras=(
+            build setuptools wheel pytest pytest-asyncio
             pyobjc-framework-ScreenCaptureKit==13.1 pyobjc-framework-Quartz==13.1
+          )
+          python -m pip install --only-binary=:all: -c constraints.txt "${extras[@]}"
           python -m build --wheel --no-isolation --outdir "$RUNNER_TEMP/dist"
           python -m pip install --only-binary=:all: -c constraints.txt "$RUNNER_TEMP"/dist/*.whl
           python -m pip check
           python -m pip list
           python -I -m sniptiles --version
+          printf '%s\n' "${extras[@]}" > "$RUNNER_TEMP/extras.txt"
       - name: Register image loaders after installing librsvg
         run: |
           # The gdk-pixbuf post-link hook can run before the SVG loader exists.
@@ -91,3 +97,23 @@ jobs:
           micromamba run -n snip python -m pytest -q -ra \
             tests/test_model.py tests/test_engine.py tests/test_extensions.py \
             tests/test_session.py tests/test_stream.py
+
+      - name: Inspect arm64 wheels on Intel without executing them
+        if: matrix.os == 26 && matrix.arch == 'x86_64'
+        run: |
+          CONDA_OVERRIDE_OSX=15.2 micromamba create --dry-run --platform osx-arm64 \
+            -n arm-plan --override-channels -c conda-forge -f "$RUNNER_TEMP/native.txt"
+          wheels="$RUNNER_TEMP/arm-wheels"
+          micromamba run -n snip python -m pip download --only-binary=:all: \
+            --platform macosx_15_0_arm64 -c constraints.txt -d "$wheels" \
+            -r "$RUNNER_TEMP/extras.txt" "$RUNNER_TEMP"/dist/*.whl
+          for wheel in "$wheels"/*.whl; do
+            python3 -m zipfile -e "$wheel" "$wheel.unpacked"
+          done
+          count=0
+          while IFS= read -r -d '' file; do
+            lipo "$file" -verify_arch arm64
+            count=$((count + 1))
+          done < <(find "$wheels" -type f \( -name '*.so' -o -name '*.dylib' \) -print0)
+          test "$count" -gt 0
+          echo "Verified arm64 slices in $count libraries (static inspection only)"

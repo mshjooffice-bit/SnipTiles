@@ -43,6 +43,11 @@ the installed resources and modules.
 The five shared pytest modules run against the checkout using synthetic data.
 Inspect the resolved package lists in the job logs when comparing runs.
 
+The macOS 26 Intel job also resolves a conda plan for osx-arm64, downloads
+macOS arm64-compatible wheels and checks their native libraries with
+`lipo -verify_arch arm64`. This is a static check. Only a job that actually
+runs on arm64 can verify loading and running those packages.
+
 The Intel job uses a downstream conda-forge build of cryptography 51.0.1.
 [Upstream dropped macOS x86_64 support in 49.0.0](https://cryptography.io/en/51.0.1/changelog/).
 A successful job cannot establish future maintenance or security support

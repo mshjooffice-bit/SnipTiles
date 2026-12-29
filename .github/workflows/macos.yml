@@ -56,6 +56,7 @@ jobs:
             librsvg=2.62.4 cryptography=51.0.1 cffi=2.1.1
           micromamba list -n snip
       - name: Build and install the wheel with constrained dependencies
+        id: wheel
         run: |
           eval "$(micromamba shell hook --shell bash)"
           micromamba activate snip
@@ -68,9 +69,18 @@ jobs:
           python -m pip check
           python -m pip list
           python -I -m sniptiles --version
+      - name: Register image loaders after installing librsvg
+        run: |
+          # The gdk-pixbuf post-link hook can run before the SVG loader exists.
+          cache="$RUNNER_TEMP/loaders.cache"
+          micromamba run -n snip bash -c \
+            'gdk-pixbuf-query-loaders "$CONDA_PREFIX"/lib/gdk-pixbuf-2.0/*/loaders/*' > "$cache"
+          grep -E 'libpixbufloader[-_]svg' "$cache"
+          echo "GDK_PIXBUF_MODULE_FILE=$cache" >> "$GITHUB_ENV"
       - name: Probe installed libraries without screen or input access
         run: micromamba run -n snip python -I -u tools/check_macos.py ${{ matrix.arch }}
       - name: Run shared tests with synthetic data
+        if: ${{ !cancelled() && steps.wheel.outcome == 'success' }}
         run: |
           micromamba run -n snip python -m pytest -q -ra \
             tests/test_model.py tests/test_engine.py tests/test_extensions.py \

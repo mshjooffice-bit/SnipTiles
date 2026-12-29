@@ -1,0 +1,77 @@
+name: macOS dependencies
+
+on:
+  workflow_dispatch:
+  # Allows the first run before the workflow is on the default branch.
+  push:
+    branches: [ci/macos-dependencies]
+    paths:
+      - .github/workflows/macos.yml
+      - tools/check_macos.py
+      - constraints.txt
+      - pyproject.toml
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: macOS 26 / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+            platform: osx-arm64
+            sha256: 488515013ecdeb3756bb81439a58d612866abecd0b3f3bbbc69de5e31a04efff
+          - runner: macos-26-intel
+            arch: x86_64
+            platform: osx-64
+            sha256: 0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify runner and install micromamba
+        run: |
+          sw_vers
+          uname -m
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o micromamba \
+            "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-${{ matrix.platform }}"
+          echo "${{ matrix.sha256 }}  micromamba" | shasum -a 256 -c -
+          chmod +x micromamba
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          echo "MAMBA_ROOT_PREFIX=$RUNNER_TEMP/mamba" >> "$GITHUB_ENV"
+      - name: Install native packages from conda-forge
+        run: |
+          micromamba create -y -n snip --override-channels -c conda-forge \
+            python=3.14.11 pip=26.3.1 gtk3=3.24.52 pygobject=3.58.2 pycairo=1.29.2 \
+            librsvg=2.62.4 cryptography=51.0.1 cffi=2.1.1
+          micromamba list -n snip
+      - name: Build and install the wheel with constrained dependencies
+        run: |
+          eval "$(micromamba shell hook --shell bash)"
+          micromamba activate snip
+          python -VV
+          python -m pip install --only-binary=:all: -c constraints.txt \
+            build setuptools wheel pytest pytest-asyncio \
+            pyobjc-framework-ScreenCaptureKit==13.1 pyobjc-framework-Quartz==13.1
+          python -m build --wheel --no-isolation --outdir "$RUNNER_TEMP/dist"
+          python -m pip install --only-binary=:all: -c constraints.txt "$RUNNER_TEMP"/dist/*.whl
+          python -m pip check
+          python -m pip list
+          python -I -m sniptiles --version
+      - name: Probe installed libraries without screen or input access
+        run: micromamba run -n snip python -I -u tools/check_macos.py ${{ matrix.arch }}
+      - name: Run shared tests with synthetic data
+        run: |
+          micromamba run -n snip python -m pytest -q -ra \
+            tests/test_model.py tests/test_engine.py tests/test_extensions.py \
+            tests/test_session.py tests/test_stream.py

@@ -16,19 +16,21 @@ permissions:
 
 jobs:
   dependencies:
-    name: macOS 26 / ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
+    name: macOS ${{ matrix.os }} / ${{ matrix.arch }}
+    runs-on: macos-${{ matrix.os }}${{ matrix.suffix }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        os: [15, 26]
+        arch: [arm64, x86_64]
         include:
-          - runner: macos-26
-            arch: arm64
+          - arch: arm64
+            suffix: ""
             platform: osx-arm64
             sha256: 488515013ecdeb3756bb81439a58d612866abecd0b3f3bbbc69de5e31a04efff
-          - runner: macos-26-intel
-            arch: x86_64
+          - arch: x86_64
+            suffix: -intel
             platform: osx-64
             sha256: 0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324
     env:
@@ -40,6 +42,7 @@ jobs:
       - name: Verify runner and install micromamba
         run: |
           sw_vers
+          test "$(sw_vers -productVersion | cut -d. -f1)" = "${{ matrix.os }}"
           uname -m
           test "$(uname -m)" = "${{ matrix.arch }}"
           cd "$RUNNER_TEMP"

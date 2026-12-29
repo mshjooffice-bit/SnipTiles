@@ -9,6 +9,9 @@ from pathlib import Path
 
 import gi
 
+if sys.platform == "darwin":
+    raise SystemExit("Phone sharing is unavailable on macOS. Use tools/check_macos_demo.py.")
+
 gi.require_version("Gtk", "3.0")
 if sys.platform == "win32":
     from sniptiles.win32 import init_dpi, run_desktop

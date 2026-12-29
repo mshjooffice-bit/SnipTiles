@@ -6,12 +6,12 @@ import ipaddress as ip
 import json
 import secrets
 import ssl
-import sys
 import time
 from pathlib import Path
 
 import ifaddr
 
+from . import platforms
 from .control import Control
 from .pairing import Phase
 from .session import Board, Session
@@ -523,18 +523,16 @@ class LAN(Session):
         if self.control or self.control_paused or not self._can_control():
             return False
         try:
-            if sys.platform == "win32":
-                from .wininput import InputDevice
-            else:
-                from .xinput import InputDevice
-
-            device = InputDevice(self.engine.initial.size)
+            device = platforms.input_device(self.engine.initial.size)
         except Exception:
-            self.control_note = (
-                "Control unavailable. Check the active desktop and that F8 is free."
-                if sys.platform == "win32"
-                else "Control unavailable. Check XTEST and that F8 is free."
-            )
+            if platforms.WINDOWS:
+                self.control_note = (
+                    "Control unavailable. Check the active desktop and that F8 is free."
+                )
+            elif platforms.X11:
+                self.control_note = "Control unavailable. Check XTEST and that F8 is free."
+            else:
+                self.control_note = "Remote input is unavailable on this platform."
             return False
         return self._activate(device)
 

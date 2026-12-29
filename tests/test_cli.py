@@ -17,6 +17,9 @@ def test_doctor_on_missing_display_explains_requirement():
     if sys.platform == "win32":
         assert "Windows desktop" in result.stdout and "Traceback" not in result.stderr
         return
+    if sys.platform == "darwin":
+        assert "macOS" in result.stdout and "Traceback" not in result.stderr
+        return
     assert result.returncode != 0
     assert "X11" in result.stdout and "Traceback" not in result.stderr
 

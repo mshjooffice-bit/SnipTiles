@@ -14,10 +14,9 @@ def check_graphics():
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
     gi.require_foreign("cairo")
-    from gi.events import GLibEventLoopPolicy
     from gi.repository import Gdk, GdkPixbuf, Gtk
 
-    print("GTK", Gtk.get_major_version(), "PyGObject", gi.__version__, GLibEventLoopPolicy)
+    print("GTK", Gtk.get_major_version(), "PyGObject", gi.__version__)
     icon = files("sniptiles").joinpath("web/mark.svg")
     GdkPixbuf.Pixbuf.new_from_file(str(icon))
     surface = cairo.ImageSurface(cairo.FORMAT_RGB24, 32, 16)

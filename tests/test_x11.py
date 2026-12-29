@@ -1,12 +1,13 @@
 """Only run with tools/test-display. Test windows are owned by this process."""
 
 import os
+import sys
 import time
 from contextlib import closing
 
 import pytest
 
-if os.name == "nt":
+if sys.platform != "linux":
     pytest.skip("Linux X11 tests", allow_module_level=True)
 
 from Xlib import XK, X, display, error

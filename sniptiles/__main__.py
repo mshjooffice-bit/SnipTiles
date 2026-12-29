@@ -8,14 +8,10 @@ import ssl
 import sys
 from pathlib import Path
 
-from . import __version__
-
-WINDOWS = sys.platform == "win32"
+from . import __version__, platforms
 
 
 def doctor():
-    from .lan import networks
-
     results = []
 
     def report(name, passed, detail):
@@ -29,30 +25,42 @@ def doctor():
         import cairo
         from gi.repository import Gtk
 
-        if not WINDOWS:
+        if platforms.X11:
             from gi.events import GLibEventLoopPolicy
         report(
             "GTK 3",
-            Gtk.init_check()[0] if WINDOWS else bool(GLibEventLoopPolicy),
+            bool(GLibEventLoopPolicy) if platforms.X11 else Gtk.init_check()[0],
             f"{gi.__version__} PyGObject, {cairo.version} Pycairo, GTK {Gtk.get_major_version()}",
         )
-    except (ValueError, ImportError):
-        report(
-            "GTK 3",
-            False,
-            "Run setup.cmd." if WINDOWS else "Install PyGObject 3.50+, GTK 3 and python3-gi-cairo.",
-        )
-    if WINDOWS:
+    except (ValueError, ImportError, OSError):
+        report("GTK 3", False, gtk_help())
+    if platforms.MACOS:
+        from .macos import check_desktop
+
+        check_desktop(report)
+        print("Offline demo only. Run with --demo. Capture, sharing and control are disabled.")
+    elif platforms.WINDOWS:
         from .win32 import geometry, interactive
 
         w, h = geometry()[2:]
         report("Windows desktop", interactive(), f"{w} x {h} pixels")
-    else:
+    elif platforms.X11:
         check_x11(report)
-    adapters = networks()
-    report("LAN", bool(adapters), f"{len(adapters)} eligible private IPv4 adapter(s)")
+    if not platforms.MACOS:
+        from .lan import networks
+
+        adapters = networks()
+        report("LAN", bool(adapters), f"{len(adapters)} eligible private IPv4 adapter(s)")
     print("This check opens no listener and reads no window pixels.")
     return 0 if all(results) else 1
+
+
+def gtk_help():
+    if platforms.MACOS:
+        return "Use the macOS demo environment described in docs/macos.md."
+    if platforms.WINDOWS:
+        return "Run setup.cmd."
+    return "Install PyGObject 3.50+, GTK 3 and python3-gi-cairo."
 
 
 def check_x11(report):
@@ -81,8 +89,12 @@ async def run(profile, tls, preferred, demo):
     ui = Desktop(profile, tls, preferred)
     if demo:
         ui.examples()
-    if WINDOWS:
+    if platforms.WINDOWS:
         from .win32 import run_desktop
+
+        return await run_desktop(ui)
+    if platforms.MACOS:
+        from .macos import run_desktop
 
         return await run_desktop(ui)
     from .locks import lock_signals
@@ -113,13 +125,22 @@ def main():
         parser.error("Supply both --cert and --key.")
     # GTK only draws 2D widgets here. Avoid loading a software OpenGL stack on small machines.
     os.environ.setdefault("GDK_GL", "disable")
-    if WINDOWS:
+    if platforms.WINDOWS:
         from .win32 import init_dpi
 
         init_dpi()
+    elif platforms.MACOS:
+        os.environ["GDK_BACKEND"] = "quartz"
+    elif not platforms.X11:
+        parser.error("Unsupported desktop platform.")
     if args.doctor:
         return doctor()
-    if not WINDOWS and (
+    if platforms.MACOS:
+        if not args.demo:
+            parser.error("macOS currently supports only the offline demo. Use --demo.")
+        if args.cert or args.prefer_ip is not None:
+            parser.error("Network options are unavailable in the offline macOS demo.")
+    if platforms.X11 and (
         not os.environ.get("DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland"
     ):
         parser.error("This version requires a Linux X11 desktop. Run --doctor for details.")
@@ -135,32 +156,28 @@ def main():
         import gi
 
         gi.require_version("Gtk", "3.0")
-        if not WINDOWS:
+        if platforms.X11:
             from gi.events import GLibEventLoopPolicy
         from gi.repository import Gtk
-    except (ImportError, ValueError):
-        parser.error(
-            "GTK 3 unavailable. Run setup.cmd."
-            if WINDOWS
-            else "GTK 3 and PyGObject 3.50+ are required. Run --doctor."
-        )
+    except (ImportError, ValueError, OSError):
+        parser.error("GTK 3 unavailable. " + gtk_help())
     if not Gtk.init_check()[0]:
         parser.error("Cannot open display.")
-    if WINDOWS:
-        profile = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SnipTiles" / "layout.json"
-        try:
-            asyncio.run(run(profile, tls, args.prefer_ip, args.demo))
-        except KeyboardInterrupt:
-            return 130
-        return 0
-    profile = (
-        Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-        / "sniptiles"
-        / "layout.json"
-    )
+    if platforms.MACOS:
+        from .macos import check_desktop
+
+        def require(name, passed, detail):
+            if not passed:
+                parser.error(f"{name}: {detail}")
+
+        check_desktop(require)
+    profile = platforms.profile_path()
     try:
-        with asyncio.Runner(loop_factory=GLibEventLoopPolicy().get_event_loop) as runner:
-            runner.run(run(profile, tls, args.prefer_ip, args.demo))
+        if platforms.X11:
+            with asyncio.Runner(loop_factory=GLibEventLoopPolicy().get_event_loop) as runner:
+                runner.run(run(profile, tls, args.prefer_ip, args.demo))
+        else:
+            asyncio.run(run(profile, tls, args.prefer_ip, args.demo))
     except KeyboardInterrupt:
         return 130
     return 0

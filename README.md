@@ -18,7 +18,8 @@ Both screenshots use the built-in demo. The desktop starts offline and every ses
 ## Requirements
 
 - **Windows:** Windows 11 x64 in an unlocked interactive desktop session. Run as a regular user. F8 must be free to enable control.
-- **Linux:** An X11 session with XComposite and an EWMH-compatible window manager. The tested setup is Debian 13. macOS and native Wayland sessions are unsupported.
+- **Linux:** An X11 session with XComposite and an EWMH-compatible window manager. The tested setup is Debian 13. Native Wayland sessions are unsupported.
+- **macOS:** An [experimental offline editor demo](docs/macos.md) uses synthetic data only. Screen capture, phone sharing and remote control are unavailable.
 - **Linux desktop packages:** Python 3.11+, GTK 3, PyGObject 3.50+ and Cairo. Optional control requires the XTEST extension and an available F8 key.
 - **Phone:** A browser that supports WebRTC data channels, such as Safari or Chrome. Features such as fullscreen and keeping the display awake depend on the browser.
 - **Network:** Both devices on the same trusted private IPv4 subnet, with direct TCP and UDP connectivity. Guest Wi-Fi with device isolation can prevent pairing.

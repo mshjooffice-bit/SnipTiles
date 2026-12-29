@@ -1,4 +1,4 @@
-name: macOS dependencies
+name: macOS dependencies and offline demo
 
 on:
   workflow_dispatch:
@@ -7,7 +7,10 @@ on:
     branches: [ci/macos-dependencies]
     paths:
       - .github/workflows/macos.yml
-      - tools/check_macos.py
+      - tools/check_macos*.py
+      - tools/macos-packages.txt
+      - sniptiles/**
+      - tests/**
       - constraints.txt
       - pyproject.toml
 
@@ -22,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [15, 26, 27]
+        os: [26, 15, 27]
         arch: [arm64, x86_64]
         exclude:
           - os: 27
@@ -57,13 +60,8 @@ jobs:
           echo "MAMBA_ROOT_PREFIX=$RUNNER_TEMP/mamba" >> "$GITHUB_ENV"
       - name: Install native packages from conda-forge
         run: |
-          native=(
-            python=3.14.11 pip=26.3.1 gtk3=3.24.52 pygobject=3.58.2 pycairo=1.29.2
-            librsvg=2.62.4 cryptography=51.0.1 cffi=2.1.1
-          )
-          micromamba create -y -n snip --override-channels -c conda-forge "${native[@]}"
+          micromamba create -y -n snip --override-channels -c conda-forge -f tools/macos-packages.txt
           micromamba list -n snip
-          printf '%s\n' "${native[@]}" > "$RUNNER_TEMP/native.txt"
       - name: Build and install the wheel with constrained dependencies
         id: wheel
         run: |
@@ -89,20 +87,25 @@ jobs:
             'gdk-pixbuf-query-loaders "$CONDA_PREFIX"/lib/gdk-pixbuf-2.0/*/loaders/*' > "$cache"
           grep -E 'libpixbufloader[-_]svg' "$cache"
           echo "GDK_PIXBUF_MODULE_FILE=$cache" >> "$GITHUB_ENV"
+      - name: Check installed CLI and offline GTK demo on Quartz
+        timeout-minutes: 3
+        run: micromamba run -n snip python -I -u tools/check_macos_demo.py
       - name: Probe installed libraries without screen or input access
+        if: ${{ !cancelled() && steps.wheel.outcome == 'success' }}
         run: micromamba run -n snip python -I -u tools/check_macos.py ${{ matrix.arch }}
       - name: Run shared tests with synthetic data
         if: ${{ !cancelled() && steps.wheel.outcome == 'success' }}
         run: |
-          micromamba run -n snip python -m pytest -q -ra \
+          SNIPTILES_MACTEST=1 micromamba run -n snip python -m pytest -q -ra \
             tests/test_model.py tests/test_engine.py tests/test_extensions.py \
-            tests/test_session.py tests/test_stream.py
+            tests/test_session.py tests/test_stream.py tests/test_control.py \
+            tests/test_cli.py tests/test_platforms.py tests/test_demo_mode.py tests/test_new_sharing.py
 
       - name: Inspect arm64 wheels on Intel without executing them
-        if: matrix.os == 26 && matrix.arch == 'x86_64'
+        if: ${{ !cancelled() && steps.wheel.outcome == 'success' && matrix.os == 26 && matrix.arch == 'x86_64' }}
         run: |
           CONDA_OVERRIDE_OSX=15.2 micromamba create --dry-run --platform osx-arm64 \
-            -n arm-plan --override-channels -c conda-forge -f "$RUNNER_TEMP/native.txt"
+            -n arm-plan --override-channels -c conda-forge -f tools/macos-packages.txt
           wheels="$RUNNER_TEMP/arm-wheels"
           micromamba run -n snip python -m pip download --only-binary=:all: \
             --platform macosx_15_0_arm64 -c constraints.txt -d "$wheels" \

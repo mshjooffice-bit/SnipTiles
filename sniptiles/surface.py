@@ -1,7 +1,6 @@
 """A separate one-source board for explicit whole-window or desktop sharing."""
 
 import struct
-import sys
 
 import cairo
 import gi
@@ -9,6 +8,7 @@ import gi
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib
 
+from . import platforms
 from .engine import CaptureError, Frame, WindowState
 from .stream import CHUNK
 
@@ -22,7 +22,7 @@ def _scaled(source, view):
     if hasattr(source, "scaled"):
         return Gdk.pixbuf_get_from_surface(source.scaled(width, height), 0, 0, width, height)
     # Only an explicitly selected X11 screen may read the root drawable.
-    if sys.platform != "win32" and scale == 1:
+    if platforms.X11 and scale == 1:
         from .x11 import Screen
 
         if isinstance(source, Screen):

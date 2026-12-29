@@ -1,8 +1,41 @@
-# macOS dependency checks
+# Experimental offline demo for macOS
 
-SnipTiles beta.3 supports Windows 11 x64 and Linux/X11. The macOS experiment
-checks whether the existing Python stack and the proposed Apple bindings can
-coexist. The desktop still assumes X11 outside Windows.
+Windows 11 x64 and Linux/X11 remain the supported sharing platforms. On
+macOS, `--demo` opens the GTK 3 editor on the Quartz desktop with two
+synthetic sources and three tiles. Edit the crops or save a layout locally.
+After loading a layout, select the samples again. The file lives at
+`~/Library/Application Support/SnipTiles/layout.json`.
+
+The macOS editor keeps capture, phone connections and remote input disabled.
+Starting without `--demo` gives a usage error. The demo does not need XQuartz,
+screen recording permission, accessibility access or a LAN. Workspace sleep
+and session notifications clear the samples on a best-effort basis. Coverage
+of all lock events would need separate validation before enabling sharing.
+
+## Try the demo from a checkout
+
+Use a native [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html)
+installation in a graphical macOS session. From the repository root, create
+a fresh environment on the target architecture. Downloading the environment and installing the project require internet access.
+
+```sh
+micromamba create -y -n snip --override-channels -c conda-forge -f tools/macos-packages.txt
+eval "$(micromamba shell hook --shell "$(basename "$SHELL")")"
+micromamba activate snip
+python -m pip install --only-binary=:all: -c constraints.txt .
+gdk-pixbuf-query-loaders --update-cache
+python -I -m sniptiles --doctor
+python -I -m sniptiles --demo
+```
+
+If the doctor reports a missing SVG loader, rebuild the cache in the
+activated environment and set its path in the same shell.
+
+```sh
+export GDK_PIXBUF_MODULE_FILE="$CONDA_PREFIX/sniptiles-loaders.cache"
+gdk-pixbuf-query-loaders "$CONDA_PREFIX"/lib/gdk-pixbuf-2.0/*/loaders/* > "$GDK_PIXBUF_MODULE_FILE"
+python -I -m sniptiles --doctor
+```
 
 ## Baseline before porting
 
@@ -40,7 +73,11 @@ constraints for pip. The wheel is built and installed in the temporary
 environment. The workflow regenerates the GdkPixbuf loader cache after
 installing librsvg so it includes the SVG loader. Isolated Python checks
 the installed resources and modules.
-The five shared pytest modules run against the checkout using synthetic data.
+[The demo check](../tools/check_macos_demo.py) exercises the installed CLI,
+waits for a mapped window and a draw event, encodes the three synthetic tiles,
+then closes the window and verifies cleanup. Pytest runs the shared and
+offline editor tests from the checkout. The X11 and Windows integration
+checks in those modules require their respective test desktops.
 Inspect the resolved package lists in the job logs when comparing runs.
 
 The macOS 26 Intel job also resolves a conda plan for osx-arm64, downloads
@@ -56,5 +93,5 @@ for Intel. Review the dependency chain again before distribution.
 [The probe](../tools/check_macos.py) loads the icon, encodes a synthetic JPEG,
 resolves ScreenCaptureKit and Quartz symbols and creates a local WebRTC offer.
 It never opens a screen picker, posts input or exchanges SDP with a peer.
-Interactive GTK integration, permissions, real capture, input, Retina and
+Manual interaction, permissions, real capture, input, Retina and
 multiple displays, phone pairing and app packaging remain unverified.

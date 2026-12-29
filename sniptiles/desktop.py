@@ -1,7 +1,6 @@
 """Local controls. Viewer traffic cannot select windows or change crops."""
 
 import asyncio
-import sys
 import time
 from pathlib import Path
 
@@ -11,6 +10,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gtk
 
+from . import platforms
 from .canvas import Canvas
 from .demo import Demo
 from .engine import CaptureError, Engine, WindowState
@@ -20,6 +20,7 @@ from .pairing import Phase
 from .widgets import box, button, css, empty, label, put, qr_image
 
 ROOT = Path(__file__).parent
+DEMO_NOTICE = "Sample data only. Screen capture and phone sharing are unavailable."
 
 
 class Desktop(Gtk.Window):
@@ -27,14 +28,8 @@ class Desktop(Gtk.Window):
         # Apply the English layout to every GTK child, including later popovers.
         Gtk.Widget.set_default_direction(Gtk.TextDirection.LTR)
         super().__init__(title="SnipTiles")
-        if catalog is None:
-            if sys.platform == "win32":
-                from .wincapture import windows
-            else:
-                from .x11 import windows
-
-            catalog = windows
-        self.catalog = catalog
+        self.demo_only = platforms.MACOS
+        self.catalog = platforms.windows if catalog is None else catalog
         self.profile = profile
         self.tls = tls
         self.preferred = preferred
@@ -76,7 +71,7 @@ class Desktop(Gtk.Window):
         icon = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ROOT / "web/mark.svg"), 32, 32, True)
         put(top, Gtk.Image.new_from_pixbuf(icon))
         put(top, label("SnipTiles", "title"))
-        self.badge = put(top, label("Offline", "idle"))
+        self.badge = put(top, label("Offline demo" if self.demo_only else "Offline", "idle"))
         put(top, box(), True)
         self.actions = put(top, box(False, 7))
         self.clear = put(self.actions, button("New board", self.new, "quiet"))
@@ -90,7 +85,7 @@ class Desktop(Gtk.Window):
         self.rail = put(body, box(style="side"))
         self.side = put(self.rail, box(True, 9, 14), True)
         self.side.set_size_request(266, -1)
-        put(self.side, label("Windows", "eyebrow"))
+        put(self.side, label("Samples" if self.demo_only else "Windows", "eyebrow"))
         self.pick = []
         for i in range(2):
             bar = put(self.side, box(False, 6))
@@ -100,8 +95,9 @@ class Desktop(Gtk.Window):
             select.get_child().set_max_width_chars(20)
             select.get_child().set_ellipsize(3)
             select.get_child().set_xalign(0)
-            change = put(bar, button("⋯", lambda i=i: self.picker(i), "source"))
-            change.set_tooltip_text("Choose another window")
+            if not self.demo_only:
+                change = put(bar, button("⋯", lambda i=i: self.picker(i), "source"))
+                change.set_tooltip_text("Choose another window")
             self.pick.append(select)
         put(self.side, Gtk.Separator())
         tileshead = put(self.side, box(False, 8))
@@ -155,6 +151,13 @@ class Desktop(Gtk.Window):
         self.stop = button("Cancel", self.cancel, "danger")
         self.buttons.add_named(self.stop, "stop")
         self.buttons.set_visible_child_name("share")
+        if self.demo_only:
+            self.sample.set_label("Reset demo")
+            self.first.set_label("Use sample")
+            for widget in (self.screen, self.whole_window, self.share, self.buttons):
+                widget.set_no_show_all(True)
+                widget.set_sensitive(False)
+            self.note(DEMO_NOTICE)
 
     def _destroy(self, *_):
         Gtk.StyleContext.remove_provider_for_screen(self.get_screen(), self._style)
@@ -215,7 +218,8 @@ class Desktop(Gtk.Window):
         )
         self.choose(1, None)
         self.choose(0, None)
-        self.note("Sample data only. Connect phone to see the numbers change.")
+        if not self.demo_only:
+            self.note("Sample data only. Connect phone to see the numbers change.")
 
     def persist(self):
         try:
@@ -238,6 +242,8 @@ class Desktop(Gtk.Window):
         self.note("Select each source again. Window identities are never saved.")
 
     def picker(self, index):
+        if self.demo_only:
+            return self.choose(index, None)
         if self._picker:
             self._picker.destroy()
         picker = self._picker = css(Gtk.Popover.new(self.pick[index]), "snip", "picker")
@@ -313,7 +319,7 @@ class Desktop(Gtk.Window):
         self.render()
 
     def choose(self, index, item):
-        if self.pairing:
+        if self.pairing or (self.demo_only and item is not None):
             return
         if item is not None and any(
             other != index and choice and choice.key == item.key
@@ -354,7 +360,11 @@ class Desktop(Gtk.Window):
             if view.state != WindowState.LIVE or view.size != size:
                 raise CaptureError
             self.draw.preview(src, view)
-            self.note("Local preview only. Check every outlined region before pairing.")
+            self.note(
+                DEMO_NOTICE
+                if self.demo_only
+                else "Local preview only. Check every outlined region before pairing."
+            )
         except CaptureError:
             state = src.probe().state
             message = {
@@ -369,30 +379,30 @@ class Desktop(Gtk.Window):
 
     def render(self):
         self._last_states = self.health()
+        choose = "Choose a sample" if self.demo_only else "Choose a window"
         for i, b in enumerate(self.pick):
             ctx = b.get_style_context()
             ctx.remove_class("selected")
             if i == self.index and i in self.sources:
                 ctx.add_class("selected")
             item = self.choices.get(i)
-            name = (
-                (item.title if item else "Sample window") if i in self.sources else "Choose window"
-            )
+            if i in self.sources:
+                name = item.title if item else "Sample window"
+            else:
+                name = "Use sample" if self.demo_only else "Choose window"
             b.set_label(f"{'AB'[i]}    {name}")
             b.set_tooltip_text(name)
         idx = self.index
         active = idx in self.sources
-        self.whole_window.set_visible(bool(active and self.draw.snapshot))
+        self.whole_window.set_visible(not self.demo_only and bool(active and self.draw.snapshot))
         self.snap.set_visible(active)
         self.first.set_visible(not active)
         self.snap.set_label("Reselect" if active and not self.draw.snapshot else "Refresh")
-        self.title_text.set_text(
-            "Window " + "AB"[idx]
-            if active
-            else "Select a window"
-            if not self.sources
-            else "Choose a window"
-        )
+        if active:
+            title = ("Sample " if self.demo_only else "Window ") + "AB"[idx]
+        else:
+            title = choose if self.sources or self.demo_only else "Select a window"
+        self.title_text.set_text(title)
         if active:
             size = self.sources[idx][1]
             self.detail.set_text(
@@ -428,9 +438,7 @@ class Desktop(Gtk.Window):
                     WindowState.MINIMIZED: "Minimized",
                     WindowState.CLOSED: "Closed · Reselect",
                     WindowState.REVIEW: "Size changed",
-                }.get(
-                    state, "Redraw this tile" if tile.source in self.sources else "Choose a window"
-                )
+                }.get(state, "Redraw this tile" if tile.source in self.sources else choose)
             put(description, label(msg, "muted" if ready else "warning", width=22))
             if i:
                 up = put(card, button("↑", lambda i=i: self.move_up(i), "quiet"))
@@ -441,7 +449,7 @@ class Desktop(Gtk.Window):
         self.draw.queue_draw()
         self.load.set_sensitive(self.profile.is_file())
         self.save.set_sensitive(bool(self.layout.tiles))
-        self.share.set_sensitive(valid and self.current().ready())
+        self.share.set_sensitive(not self.demo_only and valid and self.current().ready())
         self.bottom.set_sensitive(active)
         self.update_selection()
 
@@ -482,7 +490,11 @@ class Desktop(Gtk.Window):
             return
         self.draw.pending = None
         self.render()
-        self.note("Tile added. Connect phone when your board is ready.")
+        self.note(
+            "Tile added."
+            if self.demo_only
+            else "Tile added. Connect phone when your board is ready."
+        )
 
     def remove(self, i):
         self.layout = Layout(self.layout.tiles[:i] + self.layout.tiles[i + 1 :])
@@ -498,18 +510,13 @@ class Desktop(Gtk.Window):
         return tuple((i, src.probe()) for i, (src, _) in sorted(self.sources.items()))
 
     def whole(self, kind):
-        if self.pairing or self.starting:
+        if self.demo_only or self.pairing or self.starting:
             return
         from .surface import SurfaceBoard
 
         try:
             if kind == "screen":
-                if sys.platform == "win32":
-                    from .wincapture import Screen
-                else:
-                    from .x11 import Screen
-
-                source = Screen()
+                source = platforms.screen()
                 self.surface_name = "Entire screen"
             else:
                 if self.index not in self.sources or not self.draw.snapshot:
@@ -561,7 +568,8 @@ class Desktop(Gtk.Window):
     def grant_control(self):
         s = self.session
         if (
-            not s
+            self.demo_only
+            or not s
             or not self.surface
             or not s.supports_control
             or not self.consent.get_active()
@@ -575,6 +583,8 @@ class Desktop(Gtk.Window):
         self.status()
 
     def prepare(self):
+        if self.demo_only:
+            return
         if self.starting:
             self.note("The previous connection is closing. Please try again in a moment.")
             return
@@ -648,6 +658,8 @@ class Desktop(Gtk.Window):
         )
 
     def check_consent(self):
+        if self.demo_only:
+            return False
         allowed = (
             self.trust.get_active()
             and bool(self.interfaces)
@@ -675,6 +687,8 @@ class Desktop(Gtk.Window):
         self._start_task = asyncio.create_task(self._start(self.session))
 
     async def _start(self, session):
+        if self.demo_only:
+            return
         try:
             await session.start()
             if self.session is session and not self.finished.is_set():

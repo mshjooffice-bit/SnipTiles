@@ -2,12 +2,12 @@
 
 import asyncio
 import json
-import sys
 import time
 from types import SimpleNamespace
 
 import pytest
 
+from sniptiles import platforms
 from sniptiles.control import Control
 from sniptiles.lan import LAN, address
 from sniptiles.pairing import Phase
@@ -100,12 +100,8 @@ def test_drag_release_emergency_and_idle():
     [(tls, kind) for tls in (False, True) for kind in ("screen", "window", "tiles")],
 )
 async def test_desktop_only_control_invalidates_token_on_pause(monkeypatch, tls, kind):
-    if sys.platform == "win32":
-        from sniptiles import wininput as xinput
-    else:
-        from sniptiles import xinput
 
-    monkeypatch.setattr(xinput, "InputDevice", Fake)
+    monkeypatch.setattr(platforms, "input_device", Fake)
     board = SimpleNamespace(
         kind=kind,
         ready=lambda: True,
@@ -175,13 +171,9 @@ class ReturningChannel:
 
 @pytest.fixture
 async def authorized(monkeypatch):
-    if sys.platform == "win32":
-        from sniptiles import wininput as xinput
-    else:
-        from sniptiles import xinput
     from sniptiles.engine import Frame, WindowState
 
-    monkeypatch.setattr(xinput, "InputDevice", Fake)
+    monkeypatch.setattr(platforms, "input_device", Fake)
     board = SimpleNamespace(
         kind="screen",
         ready=lambda: True,

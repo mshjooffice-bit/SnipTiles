@@ -17,13 +17,16 @@ permissions:
 jobs:
   dependencies:
     name: macOS ${{ matrix.os }} / ${{ matrix.arch }}
-    runs-on: macos-${{ matrix.os }}${{ matrix.suffix }}
+    runs-on: ${{ matrix.os == 27 && 'xcode-27' || format('macos-{0}{1}', matrix.os, matrix.suffix) }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [15, 26]
+        os: [15, 26, 27]
         arch: [arm64, x86_64]
+        exclude:
+          - os: 27
+            arch: x86_64
         include:
           - arch: arm64
             suffix: ""

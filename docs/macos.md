@@ -26,7 +26,9 @@ Keep these checks in addition to the macOS dependency jobs.
 ## Running the probe
 
 [macos.yml](../.github/workflows/macos.yml) uses standard GitHub-hosted
-macOS 15 and 26 runners on both arm64 and x86_64. Changes to
+macOS 15 and 26 runners on both arm64 and x86_64, plus the arm64-only
+`xcode-27` image for macOS 27. A job that never acquires a runner provides
+no test result. Check each job independently for executed steps. Changes to
 the probe or package inputs on `ci/macos-dependencies` trigger a run.
 Once the workflow is on the default branch it can also be dispatched from
 Actions. The existing Tests workflow can be dispatched on the same ref for

@@ -108,11 +108,17 @@ async def run(profile, tls, preferred, demo):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Share regions, a window or a desktop with one nearby browser."
+        description="Try the offline editor with --demo. Sharing is unavailable on macOS."
+        if platforms.MACOS
+        else "Share regions, a window or a desktop with one nearby browser."
     )
     parser.add_argument("--version", action="version", version=f"SnipTiles {__version__}")
     parser.add_argument(
-        "--doctor", action="store_true", help="check dependencies, desktop and LAN availability"
+        "--doctor",
+        action="store_true",
+        help="check the offline demo environment"
+        if platforms.MACOS
+        else "check dependencies, desktop and LAN availability",
     )
     parser.add_argument("--demo", action="store_true", help="open a board with synthetic data only")
     parser.add_argument(
@@ -123,6 +129,11 @@ def main():
     args = parser.parse_args()
     if bool(args.cert) != bool(args.key):
         parser.error("Supply both --cert and --key.")
+    if platforms.MACOS and not args.doctor:
+        if not args.demo:
+            parser.error("macOS currently supports only the offline demo. Use --demo.")
+        if args.cert or args.prefer_ip is not None:
+            parser.error("Network options are unavailable in the offline macOS demo.")
     # GTK only draws 2D widgets here. Avoid loading a software OpenGL stack on small machines.
     os.environ.setdefault("GDK_GL", "disable")
     if platforms.WINDOWS:
@@ -135,11 +146,6 @@ def main():
         parser.error("Unsupported desktop platform.")
     if args.doctor:
         return doctor()
-    if platforms.MACOS:
-        if not args.demo:
-            parser.error("macOS currently supports only the offline demo. Use --demo.")
-        if args.cert or args.prefer_ip is not None:
-            parser.error("Network options are unavailable in the offline macOS demo.")
     if platforms.X11 and (
         not os.environ.get("DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland"
     ):

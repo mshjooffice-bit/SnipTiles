@@ -16,7 +16,8 @@ of all lock events would need separate validation before enabling sharing.
 
 Use a native [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html)
 installation in a graphical macOS session. From the repository root, create
-a fresh environment on the target architecture. Downloading the environment and installing the project require internet access.
+a fresh environment on the target architecture. Downloading the environment
+and installing the project require internet access.
 
 ```sh
 micromamba create -y -n snip --override-channels -c conda-forge -f tools/macos-packages.txt
@@ -65,7 +66,9 @@ no test result. Check each job independently for executed steps. Changes to
 the probe or package inputs on `ci/macos-dependencies` trigger a run.
 Once the workflow is on the default branch it can also be dispatched from
 Actions. The existing Tests workflow can be dispatched on the same ref for
-Windows and Linux. No tag, release, signing key or uploaded package is needed.
+Windows and Linux. The separate [browser workflow](../.github/workflows/browser.yml)
+checks Linux/X11 phone pairing with a local Chromium client and synthetic data.
+No tag, release, signing key or uploaded package is needed.
 
 Each job checks the host and Python architectures, verifies the micromamba
 download, installs native packages from conda-forge and uses the project's

@@ -1,6 +1,7 @@
 """Platform boundaries, including macOS behavior on the other CI hosts."""
 
 import asyncio
+import os
 import signal
 import sys
 from pathlib import Path
@@ -17,8 +18,8 @@ def darwin(monkeypatch):
     monkeypatch.setattr(platforms, "X11", False)
     monkeypatch.setattr(platforms, "WINDOWS", False)
     monkeypatch.delenv("DISPLAY", raising=False)
-    monkeypatch.delenv("GDK_BACKEND", raising=False)
-    monkeypatch.delenv("GDK_GL", raising=False)
+    monkeypatch.setenv("GDK_BACKEND", "original")
+    monkeypatch.setenv("GDK_GL", "original")
 
 
 def test_macos_has_no_native_sources_or_input(darwin, monkeypatch, tmp_path):
@@ -49,6 +50,7 @@ def test_offline_cli_refuses_sharing_before_opening_files(
     with pytest.raises(SystemExit) as exc:
         __main__.main()
     assert exc.value.code == 2 and detail in capsys.readouterr().err
+    assert os.environ["GDK_BACKEND"] == "original"
 
 
 async def test_workspace_notifications_clear_once_and_unregister(monkeypatch):

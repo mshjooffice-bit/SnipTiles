@@ -61,7 +61,9 @@ def demo():
     assert result == 0 and task is not None, "Demo exited before drawing the preview"
     window = task.result()  # Propagate failures after the application loop exits.
     assert window.finished.is_set() and not window.sources
-    assert not attempts and "ScreenCaptureKit" not in sys.modules
+    assert not attempts
+    for module in ("ScreenCaptureKit", "Xlib", "sniptiles.win32", "sniptiles.locks"):
+        assert module not in sys.modules, f"Unexpected demo import: {module}"
     print("Offline demo mapped, drew the preview, encoded three tiles and closed cleanly.")
 
 

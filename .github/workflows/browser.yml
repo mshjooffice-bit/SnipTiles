@@ -1,0 +1,43 @@
+name: Offline editor and browser regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/macos-dependencies]
+    paths:
+      - .github/workflows/browser.yml
+      - sniptiles/**
+      - tools/check_desktop.py
+      - tools/viewer.cjs
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Debian 13 / X11 / Chromium
+    runs-on: ubuntu-latest
+    container: debian:13-slim
+    timeout-minutes: 15
+    steps:
+      - name: Install the desktop and browser test tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git make python3 python3-venv python3-gi python3-gi-cairo \
+            python3-cairo gir1.2-gtk-3.0 librsvg2-common fonts-dejavu-core \
+            xvfb xauth openbox x11-utils chromium nodejs npm
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install SnipTiles and Playwright
+        run: |
+          ./setup.sh
+          npm install --prefix .dev/browser --no-audit --no-fund --ignore-scripts playwright@1.62.1
+      - name: Check gestures and local WebRTC pairing on a synthetic board
+        run: |
+          export NODE_PATH="$PWD/.dev/browser/node_modules" CHROME=/usr/bin/chromium
+          node tools/touch.cjs
+          make browser
